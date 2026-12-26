@@ -174,6 +174,8 @@ dialog[open],#selmenu{animation:pop .13s ease-out}
 </style>
 </head>
 <body>
+<div id="splash" style="position:fixed;inset:0;z-index:99999;background:#18191d;display:grid;place-items:center"><img src="/icons/icon-192.png" alt="Raven Codepad" width="112" height="112" style="border-radius:28px"></div>
+<script>addEventListener('DOMContentLoaded',()=>requestAnimationFrame(()=>document.getElementById('splash').remove()))</script>
 <header class="top"><button id="menu" aria-label="Menu">☰</button><b id="title">Projects</b>
 <button id="plus" aria-label="New project">+</button><button data-a="undo">Undo</button><button data-a="redo">Redo</button><button id="search" aria-label="Find in file">⌕</button><button id="play" aria-label="Preview">▶</button><button id="more" aria-label="Preview menu" hidden>⋮</button></header>
 <main>
