@@ -403,6 +403,7 @@ const $=s=>document.querySelector(s);
 const paths={drive:'M3 14l3-8q.3-1 1.400-1h9.200q1.100 0 1.400 1l3 8v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 14h18M7 16.500v.010M10 16.500v.010',dots:'M5 12v.01M12 12v.01M19 12v.01',send:'M20 4L4.8 10.2q-1.6.8 0 1.4l5.4 2.2 2.2 5.4q.7 1.5 1.4 0z',swap:'M20 8H5M8 4.5L4.5 8M4 16h15M16 19.5l3.5-3.5',chevron:'M10 7l5 5-5 5',log:'M3 6l2 2 3-3M3 15l2 2 3-3M12 6h9M12 12h9M12 18h9',menu:'M4 7h16M4 12h16M4 17h16',plus:'M12 5v14M5 12h14',search:'M5 11a6 6 0 1 0 12 0a6 6 0 1 0-12 0M16 16l4 4',play:'M8 6.5c0-1.2 1.2-1.9 2.2-1.3l8 5.2c1 .6 1 2.1 0 2.7l-8 5.2c-1 .6-2.2-.1-2.2-1.3z',back:'M19 12H5M11 6l-6 6 6 6',close:'M6 6l12 12M18 6L6 18',folder:'M3 7a2 2 0 0 1 2-2h3.5q1 0 1.6.8l.6.9q.5.8 1.5.8H19a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',folderPlus:'M3 7a2 2 0 0 1 2-2h3.5q1 0 1.6.8l.6.9q.5.8 1.5.8H19a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 11.5v5M9.5 14h5',file:'M6 5a2 2 0 0 1 2-2h5.2q.8 0 1.4.6l3.8 3.8q.6.6.6 1.4V19a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zM14 3.5V6a2 2 0 0 0 2 2h2.5',filePlus:'M6 5a2 2 0 0 1 2-2h5.2q.8 0 1.4.6l3.8 3.8q.6.6.6 1.4V19a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zM14 3.5V6a2 2 0 0 0 2 2h2.5M12 11.5v6M9 14.5h6',clone:'M5 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0M5 19a2 2 0 1 0 4 0a2 2 0 1 0-4 0M15 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 7v10M17 10c0 5-7 4-10 7',template:'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2zM4 15a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2zM14 15a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2z',zip:'M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2zM11.5 6.5v1M11.5 10.5v1M11.5 14.5v2',gear:'M6 12a6 6 0 1 0 12 0a6 6 0 1 0-12 0M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M5.6 18.4l2.2-2.2M16.2 7.8l2.2-2.2',up:'M12 16V4M7 9l5-5 5 5M5 20h14',down:'M12 4v12M7 11l5 5 5-5M5 20h14',save:'M4 6a2 2 0 0 1 2-2h9.2q.8 0 1.4.6l2.8 2.8q.6.6.6 1.4V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM8 4.5V7a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1V4.5M8 20v-5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v5',undo:'M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-3',redo:'M16 5l4 4-4 4M20 9H10a5 5 0 0 0 0 10h3',indent:'M4 5h16M11 10h9M11 14h9M4 19h16M4 9l4 3-4 3'};
 Object.assign(paths,{key:'M4 15a5 5 0 1 0 10 0a5 5 0 1 0-10 0M12.5 11.5L20 4M17 7l3 3',commit:'M3 12h6M15 12h6M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',fetch:'M12 4v10M8 10l4 4 4-4M4 15v4h16v-4',pull:'M12 4v12M7 11l5 5 5-5M6 20h12',push:'M12 16V4M7 9l5-5 5 5M6 20h12',branch:'M6 7v13M6 16c0-5 10-2 10-8M4 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0M14 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0',remote:'M4 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M15 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0M15 19a2 2 0 1 0 4 0a2 2 0 1 0-4 0M8 11l7-5M8 13l7 5',revert:'M9 5L4 10l5 5M4 10h10a6 6 0 0 1 0 12',request:'M6 8v8M4 6a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M18 16V9q0-3-3-3h-3M14 3l-3 3 3 3',add:'M12 5v14M5 12h14'});
 Object.assign(paths,{select:'M3 6l2 2 3-3M3 12l2 2 3-3M3 18l2 2 3-3M12 6h9M12 12h9M12 18h9',pencil:'M4 20l1-5L16 4q1.5-1.5 3 0l1 1q1.5 1.5 0 3L9 19zM14 6l4 4',share:'M15 5a3 3 0 1 0 6 0a3 3 0 1 0-6 0M3 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M15 19a3 3 0 1 0 6 0a3 3 0 1 0-6 0M8.6 10.5l6.8-4M8.6 13.5l6.8 4',download:'M12 3v12M7 10l5 5 5-5M4 16v3q0 2 2 2h12q2 0 2-2v-3',diff:'M12 4v10M7 9h10M7 19h10',undo:'M4 4v5h5M4.5 9a8 8 0 1 1-.5 4',code:'M8 7l-5 5 5 5M16 7l5 5-5 5M14 5l-4 14',text:'M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7',trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5'});
+Object.assign(paths,{copy:'M9 9h11v11H9zM5 15H4V4h11v1',cut:'M4 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M4 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0M9 9l11 9M9 15L20 6',paste:'M9 4H6v17h12V4h-3M9 3h6v4H9z'});
 const icon=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[n]||''}"/></svg>`;
 const deco=(b,n,label)=>{b.innerHTML=icon(n);if(label)b.append(Object.assign(document.createElement('span'),{textContent:label}));return b};
 const el=(tag,text,fn)=>{const e=document.createElement(tag);e.textContent=text;if(fn)e.onclick=fn;return e};
@@ -639,6 +640,32 @@ function showFile(p){drawer(false);show('editor');open(p)}
 function editAs(p,text){text?asText.add(p):asText.delete(p);if(active===p){active=null;view=null;$('#code').replaceChildren()}delete states[p];showFile(p)}
 async function revertFile(p){const old=await committed(p);if(old===null||!await sure('Revert '+p+' to the last commit?','Revert'))return;files()[p]=old;persist();delete states[p];if(active===p){active=null;view=null;$('#code').replaceChildren();open(p)}notify('Reverted.')}
 function launch(p){showFile(p);if(/\.(html?|svg)$/i.test(p))$('#play').click()}
+/* copy, cut and paste for files and folders */
+let clip=null;
+async function pasteInto(folder){
+  if(!clip)return;
+  const {from,path,cut}=clip,src=data.projects[from]?.files,F=files();
+  if(!src||!(path in src)){clip=null;return notify('The copied item no longer exists.')}
+  if(cut&&dirty.size)return notify('Save your open files first.');
+  const dir=path.endsWith('/'),same=src===F;
+  if(same&&dir&&folder.startsWith(path))return notify('A folder cannot be pasted inside itself.');
+  const name=path.replace(/\/$/,'').split('/').pop();
+  if(cut&&same&&folder+name+(dir?'/':'')===path){clip=null;return}
+  const dot=dir?-1:name.lastIndexOf('.'),stem=dot>0?name.slice(0,dot):name,ext=dot>0?name.slice(dot):'';
+  const used=n=>folder+n in F||folder+n+'/' in F;
+  let n=name;for(let i=1;used(n);i++)n=stem+' copy'+(i>1?' '+i:'')+ext;
+  const hit=Object.keys(src).filter(k=>k===path||dir&&k.startsWith(path)),to=folder+n+(dir?'/':'');
+  const moved=hit.map(k=>[to+k.slice(path.length),src[k]]);
+  if(cut){hit.forEach(k=>delete src[k]);clip=null;reset()}
+  for(const[k,v]of moved)F[k]=v;
+  persist();drawFiles();
+}
+async function newIn(folder,isFolder){
+  const n=await ask(isFolder?'New Folder':'New File','',{place:'Enter name or path',folder:folder.slice(0,-1)});if(!n)return;
+  const path=folder+(isFolder?n.replace(/\/?$/,'/'):n);
+  const P=data.projects[data.current];P.closed=(P.closed||[]).filter(d=>!path.startsWith(d));
+  if(add(path,'')&&!isFolder){drawer(false);show('editor');open(path)}
+}
 function drawFiles(){
   const F=files();if(!F)return $('#flist').replaceChildren(el('p','Open a project first.'));
   const P=data.projects[data.current],closed=new Set(P.closed||[]);
@@ -657,7 +684,8 @@ function drawFiles(){
       else{let m=await ask('Rename or Move',p);if(!m||m===p)return;if(dir)m=m.replace(/\/?$/,'/');if(taken(F,m))return;hit.forEach(k=>{F[m+k.slice(p.length)]=F[k];delete F[k]})}
       reset();persist();drawFiles()};
     const sel=['Select…','select',()=>{picked=new Set([p]);drawFiles()}],ren=['Rename','pencil',()=>doIt('Rename')],del=['Delete','trash',()=>doIt('Delete')];
-    dots.onclick=()=>drop(dots,dir?[sel,ren,del]:[sel,ren,['Share','share',()=>shareFile(p)],['Download','download',()=>downloadFile(p)],['View Diff','diff',()=>viewDiff(p)],['Revert','undo',()=>revertFile(p)],['Edit as Code','code',()=>editAs(p,false)],['Edit as Text','text',()=>editAs(p,true)],['Launch Default','play',()=>launch(p)],del]);
+    const copy=['Copy','copy',()=>{clip={from:data.current,path:p,cut:false}}],cut=['Cut','cut',()=>{clip={from:data.current,path:p,cut:true}}];
+    dots.onclick=()=>drop(dots,dir?[['New File','filePlus',()=>newIn(p,false)],['New Folder','folderPlus',()=>newIn(p,true)],sel,ren,copy,cut,...(clip?[['Paste','paste',()=>pasteInto(p)]]:[]),del]:[sel,ren,copy,cut,['Share','share',()=>shareFile(p)],['Download','download',()=>downloadFile(p)],['View Diff','diff',()=>viewDiff(p)],['Revert','undo',()=>revertFile(p)],['Edit as Code','code',()=>editAs(p,false)],['Edit as Text','text',()=>editAs(p,true)],['Launch Default','play',()=>launch(p)],del]);
     if(picked){dots.hidden=true;r.style.background=picked.has(p)?'#3a4560':''}
     r.firstChild.querySelector('svg')?.remove();
     r.firstChild.insertAdjacentHTML('afterbegin',dir?`<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="${closed.has(p)?'M10 7l5 5-5 5':'M7 10l5 5 5-5'}"/></svg>`:fileIcon(p));
@@ -731,7 +759,7 @@ for(const [a,n] of Object.entries({undo:'undo',redo:'redo'})){const b=$(`[data-a
 for(const [a,n] of Object.entries({newFile:'filePlus',newFolder:'folderPlus',addFiles:'up'})){const b=$(`[data-a=${a}]`);deco(b,n,b.textContent)}
 for(const [g,n] of Object.entries({settings:'gear'})){const b=$(`[data-go=${g}]`);deco(b,n,b.textContent)}
 const actions={
-  fileMenu(){drop($('[data-a=fileMenu]'),[['New File','filePlus',()=>actions.newFile()],['New Folder','folderPlus',()=>actions.newFolder()],['Import Project','up',()=>actions.importZip()],['Export Project','down',()=>actions.exportZip()]])},
+  fileMenu(){drop($('[data-a=fileMenu]'),[['New File','filePlus',()=>actions.newFile()],['New Folder','folderPlus',()=>actions.newFolder()],...(clip?[['Paste','paste',()=>pasteInto('')]]:[]),['Import Project','up',()=>actions.importZip()],['Export Project','down',()=>actions.exportZip()]])},
   empty(){create({})},
   template(){sheet('Choose a template',[['Web page','HTML, CSS and JavaScript',()=>create({'index.html':page('<h1>Hello</h1>'),'style.css':'body { font-family: sans-serif; }\n','app.js':''})],
     ['To-do list','A small working app',()=>create({'index.html':page('<h1>To-do</h1>\n<input id="t" placeholder="New task"> <button id="b">Add</button>\n<ul id="l"></ul>'),'style.css':'body { font-family: sans-serif; padding: 16px; }\n','app.js':"b.onclick = () => {\n  if (!t.value) return;\n  const li = document.createElement('li');\n  li.textContent = t.value;\n  li.onclick = () => li.remove();\n  l.append(li);\n  t.value = '';\n};\n"})]])},
@@ -828,6 +856,40 @@ async function openRepo(P){
 }
 const changes=async o=>(await o.git.statusMatrix(o)).filter(([path,head,work])=>!(work===0&&o.skip?.has(path))).filter(([,head,work,stage])=>!(head===1&&work===1&&stage===1));
 let drawing=0,busy=false,gview='changes';
+/* commits and files that GitHub does not have yet */
+async function unpushed(o,P,log){
+  const branch=await o.git.currentBranch(o),tracked=await o.git.resolveRef({...o,ref:'refs/remotes/origin/'+branch}).catch(()=>null);
+  const sent=Object.keys(P.pushed??{});
+  let at=log.findIndex(c=>c.oid===tracked||sent.some(k=>k.endsWith(':'+c.oid)));
+  if(at<0)at=log.length;
+  if(!at)return {commits:0,files:[]};
+  const snap=async ref=>{const m=new Map();if(ref)for(const filepath of await o.git.listFiles({...o,ref}))m.set(filepath,(await o.git.readBlob({...o,oid:ref,filepath})).oid);return m};
+  const now=await snap(log[0].oid),old=await snap(log[at]?.oid);
+  return {commits:at,files:[...new Set([...now.keys(),...old.keys()])].filter(f=>now.get(f)!==old.get(f))};
+}
+async function pushSheet(){
+  const P=data.projects[data.current],o=await openRepo(P),branch=await o.git.currentBranch(o);
+  const url=(await o.git.listRemotes(o)).find(x=>x.remote==='origin')?.url;
+  if(!branch||!url)return pushGitHub(); /* it says what is missing */
+  const {commits,files:list}=await unpushed(o,P,await o.git.log(o).catch(()=>[]));
+  const go=await new Promise(done=>{
+    const d=el('dialog',''),f=document.createElement('form'),head=el('div',''),body=el('div',''),foot=el('div','');
+    f.method='dialog';head.className='dhead';body.className='dbody';foot.className='dfoot';
+    d.style.cssText='width:100%;max-width:480px;max-height:90%;margin:auto auto 0;border-radius:18px 18px 0 0;overflow:auto';
+    const x=el('button','',()=>d.close());x.type='button';x.ariaLabel='Close';x.innerHTML=icon('close');head.append(el('h2','Push'),x);
+    const line=(label,value)=>{const r=el('div','');r.style.cssText='display:flex;justify-content:space-between;gap:12px;padding:8px 0';const v=el('b',value);v.style.overflowWrap='anywhere';r.append(el('span',label),v);return r};
+    const cred=el('button','GitHub',()=>credentials());cred.type='button';cred.style.cssText='border:1px solid var(--line);border-radius:10px;padding:8px 16px';
+    const who=line('Git Credentials','');who.lastChild.replaceWith(cred);who.style.alignItems='center';
+    const n=list.length;
+    body.append(line('Remote','origin'),line('Repository',url.replace(/^https:\/\/github\.com\/|\.git$/g,'')),line('Branch',branch),who,line('To push',n+(n===1?' file, ':' files, ')+commits+(commits===1?' commit':' commits')));
+    for(const name of list.slice(0,8)){const r=el('small',name);r.style.cssText='display:block;color:var(--dim);overflow-wrap:anywhere';body.append(r)}
+    if(n>8)body.append(el('small','and '+(n-8)+' more'));
+    const ok=el('button','Push');ok.value='ok';ok.className='main';foot.append(ok);f.append(head,body,foot);d.append(f);document.body.append(d);
+    d.onclose=()=>{const good=d.returnValue==='ok';d.remove();done(good)};
+    d.showModal();
+  });
+  if(go)await pushGitHub();
+}
 async function drawGit(){
   const turn=++drawing,box=$('#git'),P=data.projects[data.current];
   const note=t=>{const e=el('p',t);e.className='empty';return e};
@@ -843,6 +905,7 @@ async function drawGit(){
   box.replaceChildren(note('Checking for changes…'));
   try{
     const o=await openRepo(P),list=await changes(o),log=await o.git.log(o).catch(e=>{if(e.code==='NotFoundError')return[];throw e});
+    const ahead=await unpushed(o,P,log);
     if(turn!==drawing)return;
     const branch=await o.git.currentBranch(o)||'main';
     const commit=wide('commit','Commit',()=>gitDo(commitAll));
@@ -852,7 +915,7 @@ async function drawGit(){
     const rows=gview==='changes'
       ?list.map(([p,head,work])=>{const d=el('div',p);d.className='change';const mark=el('b',!head?'U':!work?'D':'M');mark.className=mark.textContent;d.append(mark);return d})
       :log.map(({oid,commit:c})=>{const d=el('div',c.message.trim());d.className='change';const m=el('div','');m.append(d.textContent,el('small',oid.slice(0,7)+' · '+c.author.name+' · '+ago(c.author.timestamp*1000)));d.replaceChildren(m);d.onclick=()=>gitDo(()=>restore(oid,c.message.trim()));return d});
-    const foot=el('div','');foot.className='gfoot';if(gview==='changes'&&list.length)foot.append(commit,wide('push','Push',()=>gitDo(pushGitHub)));
+    const foot=el('div','');foot.className='gfoot';if(gview==='changes'&&(list.length||ahead.commits))foot.append(commit,wide('push',ahead.files.length?'Push '+ahead.files.length:'Push',()=>gitDo(pushSheet)));
     box.replaceChildren(bar,...(rows.length?rows:[note(gview==='changes'?'Nothing to commit.':'No Commits Found')]),foot);
     $('[data-tab=git]').dataset.n=list.length||'';
   }catch(e){if(turn===drawing)box.replaceChildren(note('Git could not load: '+e.message+'. Tap Refresh to try again.'))}
@@ -925,7 +988,7 @@ async function revertAll(){
 }
 const later=(what,ic)=>[what,'Not built yet',()=>notify(what+' is not built yet.'),ic];
 function gitMenu(branch){
-  sheet(branch,[['Commit All','',()=>gitDo(commitAll),'commit'],['Fetch','',()=>gitDo(fetchGitHub),'fetch'],['Pull','',()=>gitDo(pullGitHub),'pull'],['Push','',()=>gitDo(pushGitHub),'push'],['Git Credentials','',()=>credentials(),'key'],['Branches','',()=>gitDo(branches),'branch'],['Remotes','',()=>gitDo(remotes),'remote'],later('Pull Request','request'),['Revert All','',()=>gitDo(revertAll),'revert']]);
+  sheet(branch,[['Commit All','',()=>gitDo(commitAll),'commit'],['Fetch','',()=>gitDo(fetchGitHub),'fetch'],['Pull','',()=>gitDo(pullGitHub),'pull'],['Push','',()=>gitDo(pushSheet),'push'],['Git Credentials','',()=>credentials(),'key'],['Branches','',()=>gitDo(branches),'branch'],['Remotes','',()=>gitDo(remotes),'remote'],later('Pull Request','request'),['Revert All','',()=>gitDo(revertAll),'revert']]);
   const tiles=el('div','');tiles.className='tiles';tiles.append(...[...$('.sheet').children].slice(1,5));$('.sheet').children[0].after(tiles);
   tiles.querySelectorAll('small').forEach(x=>x.textContent='Soon');
 }
