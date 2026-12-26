@@ -903,9 +903,9 @@ async function revertAll(){
   if(!await sure('Undo all uncommitted changes? New files will be deleted.','Revert'))return;
   await load('HEAD');await syncIndex();
 }
-const later=(what,ic)=>[what,'Not built yet',()=>notify(what+' needs GitHub sign-in, which is not built yet.'),ic];
+const later=(what,ic)=>[what,'Not built yet',()=>notify(what+' is not built yet.'),ic];
 function gitMenu(branch){
-  sheet(branch,[['Commit All','',()=>gitDo(commitAll),'commit'],later('Fetch','fetch'),later('Pull','pull'),['Push','',()=>gitDo(pushGitHub),'push'],['Git Credentials','',()=>credentials(),'key'],['Branches','',()=>gitDo(branches),'branch'],['Remotes','',()=>gitDo(remotes),'remote'],later('Pull Request','request'),['Revert All','',()=>gitDo(revertAll),'revert']]);
+  sheet(branch,[['Commit All','',()=>gitDo(commitAll),'commit'],['Fetch','',()=>gitDo(fetchGitHub),'fetch'],['Pull','',()=>gitDo(pullGitHub),'pull'],['Push','',()=>gitDo(pushGitHub),'push'],['Git Credentials','',()=>credentials(),'key'],['Branches','',()=>gitDo(branches),'branch'],['Remotes','',()=>gitDo(remotes),'remote'],later('Pull Request','request'),['Revert All','',()=>gitDo(revertAll),'revert']]);
   const tiles=el('div','');tiles.className='tiles';tiles.append(...[...$('.sheet').children].slice(1,5));$('.sheet').children[0].after(tiles);
   tiles.querySelectorAll('small').forEach(x=>x.textContent='Soon');
 }
@@ -1008,6 +1008,84 @@ async function pushGitHub(){
   if(head)await api('/git/refs/'+ref,'PATCH',{sha:tip,force});
   else await api('/git/refs','POST',{ref:'refs/'+ref,sha:tip});
   await notify('Pushed to '+repo+' ('+branch+').');
+}
+/* fetch and pull through GitHub's API: the token goes only to api.github.com */
+async function remoteState(){
+  if(!data.cred&&!await credentials())return;
+  const P=data.projects[data.current],o=await openRepo(P),branch=await o.git.currentBranch(o);
+  if(!branch){await notify('Switch to a branch first.');return}
+  const remote=(await o.git.listRemotes(o)).find(x=>x.remote==='origin');
+  const repo=remote?.url.match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)(\.git)?\/?$/)?.[1];
+  if(!repo){await notify('Add a GitHub repository first: main ▾, Remotes, Add Remote.');return}
+  const api=async path=>{
+    const res=await fetch('https://api.github.com/repos/'+repo+path,{cache:'no-store',headers:{Authorization:'Bearer '+data.cred.token,Accept:'application/vnd.github+json'}});
+    const out=await res.json().catch(()=>({}));
+    if(!res.ok)throw Error('GitHub '+res.status+': '+(out.message||'request failed'));
+    return out;
+  };
+  working('Checking GitHub…');
+  const list=await api('/commits?per_page=100&sha='+encodeURIComponent(branch));
+  const local=await o.git.log(o).catch(()=>[]),sent=P.pushed??={};
+  const have=new Map(local.map(c=>[sent[repo+':'+c.oid]||c.oid,c.oid]));
+  const at=list.findIndex(c=>have.has(c.sha));
+  return {P,o,repo,api,sent,head:list[0],incoming:at<0?list:list.slice(0,at),base:at<0?null:have.get(list[at].sha)};
+}
+async function fetchGitHub(){
+  const s=await remoteState();if(!s)return;
+  const n=s.incoming.length;
+  await notify(n?n+(n===100?'+':'')+' new on GitHub. Latest: '+s.head.commit.message.split('\n')[0]+'. Use Pull to get the changes.':'Nothing new on GitHub.');
+}
+const blobSha=async text=>{
+  const body=new TextEncoder().encode(text),top=new TextEncoder().encode('blob '+body.length+'\0');
+  const all=new Uint8Array(top.length+body.length);all.set(top);all.set(body,top.length);
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-1',all))].map(x=>x.toString(16).padStart(2,'0')).join('');
+};
+async function pullGitHub(){
+  if(dirty.size)return notify('Save your open files first, then pull.');
+  const s=await remoteState();if(!s)return;
+  const {P,o,repo,api,sent,head,incoming,base}=s;
+  if(!incoming.length)return notify('Already up to date.');
+  working('Pulling…');
+  const tree=await api('/git/trees/'+head.commit.tree.sha+'?recursive=1');
+  if(tree.truncated)return notify('This repository is too large to pull here.');
+  const theirs=new Map(tree.tree.filter(x=>x.type==='blob').map(x=>[x.path,x.sha]));
+  const old=new Map();
+  if(base)for(const f of await o.git.listFiles({...o,ref:base}))old.set(f,new TextDecoder().decode((await o.git.readBlob({...o,oid:base,filepath:f})).blob));
+  const mine=new Map(Object.entries(P.files).filter(([p])=>!p.endsWith('/')));
+  const snap=new Map(),result=new Map(mine),clash=[];
+  for(const path of new Set([...theirs.keys(),...old.keys(),...mine.keys()])){
+    const r=theirs.get(path),w=mine.get(path),b=old.get(path);
+    const wSha=w===undefined?undefined:await blobSha(w),bSha=b===undefined?undefined:await blobSha(b);
+    let text;
+    if(r!==undefined){
+      if(r===wSha)text=w;else if(r===bSha)text=b;
+      else{const x=await api('/git/blobs/'+r);text=new TextDecoder().decode(Uint8Array.from(atob(x.content.replace(/\s/g,'')),c=>c.charCodeAt(0)))}
+      snap.set(path,text);
+    }
+    if(r===wSha||r===bSha)continue; /* same as mine, or GitHub did not change it */
+    if(w!==b)clash.push(path);
+    r===undefined?result.delete(path):result.set(path,text);
+  }
+  idle();
+  if(clash.length&&!await sure('Changed both here and on GitHub: '+clash.slice(0,6).join(', ')+(clash.length>6?' and '+(clash.length-6)+' more':'')+'. Replace yours with GitHub\'s? Close this to leave everything as it is.','Use GitHub\'s'))return;
+  const folders=Object.keys(P.files).filter(p=>p.endsWith('/'));
+  const project=map=>{
+    const out=Object.fromEntries(folders.map(p=>[p,'']));
+    for(const [path,text] of map){path.split('/').slice(0,-1).reduce((a,d)=>{a+=d+'/';out[a]??='';return a},'');out[path]=text}
+    return out;
+  };
+  /* commit exactly what GitHub has, then put my uncommitted work back on top */
+  const before=P.files;
+  try{
+    P.files=project(snap);
+    const c=await openRepo(P);
+    for(const [filepath,,work] of await changes(c))await c.git[work?'add':'remove']({...c,filepath});
+    const oid=await c.git.commit({...c,message:'Pull from GitHub',author:{name:data.cred.name||'Pocket Code user',email:data.cred.email||'user@localhost'}});
+    sent[repo+':'+oid]=head.sha;
+    P.files=project(result);
+  }catch(e){P.files=before;throw e}
+  persist();reset();drawFiles();
+  await notify('Pulled from GitHub.');
 }
 async function gitDo(fn){
   if(busy)return;busy=true;
