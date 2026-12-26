@@ -429,8 +429,16 @@ function dialog(title,{input,place='',folder,message,ok='Ok',cancel}={}){
 }
 let spinner=null;
 /* progress pop-up; working(text) shows or updates it, idle() removes it */
-function working(text){
-  if(!spinner){spinner=el('dialog','');spinner.className='wait';spinner.oncancel=e=>e.preventDefault();spinner.append(el('i',''),el('p',''));document.body.append(spinner);spinner.showModal()}
+const flap=(a,b,o)=>`<path d="${a}" fill-opacity="${o}">${matchMedia('(prefers-reduced-motion: reduce)').matches?'':`<animate attributeName="d" dur=".8s" repeatCount="indefinite" values="${a};${b};${a}"/>`}</path>`;
+const raven=()=>'<svg viewBox="0 -2 104 76" aria-hidden="true">'+flap('M46 38L20 2L60 30Z','M46 40L22 64L60 42Z',.45)+'<path d="M4 50L34 38L44 46Z" fill-opacity=".7"/><path d="M34 38L70 30L60 48L44 46Z"/><path d="M70 30L82 22L86 34L60 48Z" fill-opacity=".8"/><path d="M82 22L100 36L86 34Z" fill-opacity=".6"/>'+flap('M44 40L34 4L68 34Z','M44 40L36 68L68 38Z',.9)+'</svg>';
+function working(text,done,total){
+  if(!spinner){spinner=el('dialog','');spinner.className='wait';spinner.oncancel=e=>e.preventDefault();
+    const bird=el('div',''),stats=el('div','');bird.innerHTML=raven();bird.firstChild.style.cssText='width:120px;height:90px;fill:'+(data.set.light?'#23252b':'#fff');
+    stats.className='stats';stats.style.cssText='font-variant-numeric:tabular-nums;margin-top:8px';
+    spinner.append(bird,stats,el('p',''));document.body.append(spinner);spinner.showModal()}
+  const stats=spinner.querySelector('.stats');stats.hidden=!total;
+  if(total){const unit=total<1048576?1024:1048576,f=n=>(n/unit).toFixed(total<10*unit?1:0);
+    stats.textContent=Math.floor(Math.min(1,done/total)*100)+'% · '+f(Math.min(done,total))+'/'+f(total)+(unit===1024?' KB':' MB')}
   spinner.lastChild.textContent=text;
 }
 const idle=()=>{spinner?.remove();spinner=null};
@@ -890,6 +898,34 @@ async function pushSheet(){
   });
   if(go)await pushGitHub();
 }
+/* one small drawing per commit; together they make the history line */
+function graph(log){
+  const known=new Set(log.map(x=>x.oid)),colors=['#8fabe3','#6fc48f','#d8a44a','#d77fa1'];
+  let lanes=[];
+  const rows=log.map(({oid,commit:c})=>{
+    let at=lanes.indexOf(oid);const above=at>=0;
+    const free=()=>{const i=lanes.indexOf(null);return i<0?lanes.length:i};
+    if(!above)at=free();
+    const before=[...lanes];
+    lanes=lanes.map(x=>x===oid?null:x);
+    const down=[];
+    c.parent.filter(p=>known.has(p)).forEach((p,i)=>{
+      let j=lanes.indexOf(p);
+      if(j<0){j=i===0?at:free();lanes[j]=p}
+      down.push(j);
+    });
+    return {oid,at,above,before,down,after:[...lanes]};
+  });
+  const wide=Math.max(1,...rows.map(r=>Math.max(r.at+1,r.before.length,r.after.length)))*14+8;
+  return rows.map(({oid,at,above,before,down,after})=>{
+    const x=i=>11+i*14,c=i=>colors[i%colors.length];
+    const line=(a,y1,b,y2,col)=>`<line x1="${x(a)}" y1="${y1}" x2="${x(b)}" y2="${y2}" stroke="${c(col)}" stroke-width="2"/>`;
+    let out='';
+    before.forEach((o,i)=>{if(!o)return;if(o===oid)out+=line(i,'0',at,'50%',i);else if(after[i]===o)out+=line(i,'0',i,'100%',i)});
+    for(const j of down)out+=line(at,'50%',j,'100%',j);
+    return `<svg width="${wide}" style="flex:none;align-self:stretch;min-height:56px" aria-hidden="true">${out}<circle cx="${x(at)}" cy="50%" r="4.5" fill="var(--panel)" stroke="${c(at)}" stroke-width="2"/></svg>`;
+  });
+}
 async function drawGit(){
   const turn=++drawing,box=$('#git'),P=data.projects[data.current];
   const note=t=>{const e=el('p',t);e.className='empty';return e};
@@ -914,9 +950,10 @@ async function drawGit(){
     const tag=el('span','');tag.append(deco(el('button','',()=>gitMenu(branch)),'branch',branch));const waiting=ahead.commits?(ahead.files.length||ahead.commits):0;tag.dataset.ahead=waiting;
     if(waiting){const up=el('b','↑'+waiting);up.style.cssText='color:#8fabe3;margin-left:6px';up.ariaLabel=waiting+' to push';tag.firstChild.append(up)}
     bar.append(tag);
+    const lines=gview==='history'?graph(log):[];
     const rows=gview==='changes'
       ?list.map(([p,head,work])=>{const d=el('div',p);d.className='change';const mark=el('b',!head?'U':!work?'D':'M');mark.className=mark.textContent;d.append(mark);return d})
-      :log.map(({oid,commit:c})=>{const d=el('div',c.message.trim());d.className='change';const m=el('div','');m.append(d.textContent,el('small',oid.slice(0,7)+' · '+c.author.name+' · '+ago(c.author.timestamp*1000)));d.replaceChildren(m);d.onclick=()=>gitDo(()=>restore(oid,c.message.trim()));return d});
+      :log.map(({oid,commit:c},i)=>{const d=el('div',c.message.trim());d.className='change';const m=el('div','');m.append(d.textContent,el('small',oid.slice(0,7)+' · '+c.author.name+' · '+ago(c.author.timestamp*1000)));d.replaceChildren(m);d.style.cssText='display:flex;justify-content:flex-start;align-items:stretch;gap:8px;margin:0;padding:0 16px 0 8px;border:0';m.style.cssText='padding:9px 0;min-width:0;align-self:center';d.insertAdjacentHTML('afterbegin',lines[i]);d.onclick=()=>gitDo(()=>restore(oid,c.message.trim()));return d});
     const foot=el('div','');foot.className='gfoot';if(gview==='changes'&&(list.length||ahead.commits))foot.append(commit,wide('push',ahead.files.length?'Push '+ahead.files.length:'Push',()=>gitDo(pushSheet)));
     box.replaceChildren(bar,...(rows.length?rows:[note(gview==='changes'?'Nothing to commit.':'No Commits Found')]),foot);
     $('[data-tab=git]').dataset.n=list.length||'';
@@ -1081,11 +1118,30 @@ async function pushGitHub(){
   const snapshot=async oid=>{const m=new Map();if(oid)for(const f of await o.git.listFiles({...o,ref:oid}))m.set(f,new TextDecoder().decode((await o.git.readBlob({...o,oid,filepath:f})).blob));return m};
   const date=a=>new Date(a.timestamp*1000).toISOString();
   let tip=onto||(start<local.length?there(local[start].oid):null);
+  const plan=[],bytes=text=>new TextEncoder().encode(text).length;let total=0,done=0;
   for(let i=start-1;i>=0;i--){
-    working('Pushing commit '+(start-i)+' of '+start+'…');
     const {oid,commit:c}=local[i],now=await snapshot(oid),before=await snapshot(whole?null:c.parent[0]);
-    const tree=[...now].filter(([f,t])=>before.get(f)!==t).map(([path,content])=>({path,mode:'100644',type:'blob',content}));
-    for(const path of before.keys())if(!now.has(path))tree.push({path,mode:'100644',type:'blob',sha:null});
+    const changed=[...now].filter(([f,t])=>before.get(f)!==t),gone=[...before.keys()].filter(f=>!now.has(f));
+    for(const[,t]of changed)total+=bytes(t);
+    plan.push({oid,c,changed,gone});
+  }
+  const upload=(content,size,text)=>new Promise((ok,no)=>{
+    const x=new XMLHttpRequest();x.open('POST','https://api.github.com/repos/'+repo+'/git/blobs');
+    x.setRequestHeader('Authorization','Bearer '+data.cred.token);x.setRequestHeader('Accept','application/vnd.github+json');
+    x.upload.onprogress=e=>{if(e.lengthComputable)working(text,done+size*e.loaded/e.total,total)};
+    x.onload=()=>{let out={};try{out=JSON.parse(x.responseText)}catch{}x.status===201?ok(out.sha):no(Error('GitHub '+x.status+': '+(out.message||'upload failed')))};
+    x.onerror=()=>no(Error('The connection dropped during upload. Try again.'));
+    x.send(JSON.stringify({content,encoding:'utf-8'}));
+  });
+  for(const [index,{oid,c,changed,gone}] of plan.entries()){
+    const text='Pushing commit '+(index+1)+' of '+plan.length+'…';
+    const tree=[];
+    for(const[path,content]of changed){
+      const size=bytes(content);working(text,done,total);
+      tree.push({path,mode:'100644',type:'blob',sha:await upload(content,size,text)});
+      done+=size;working(text,done,total);
+    }
+    for(const path of gone)tree.push({path,mode:'100644',type:'blob',sha:null});
     const base=tip?(await api('/git/commits/'+tip)).tree.sha:undefined;
     const t=tree.length?(await api('/git/trees','POST',{base_tree:base,tree})).sha:base;
     const who=a=>({name:a.name,email:a.email,date:date(a)});
