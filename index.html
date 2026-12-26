@@ -741,15 +741,16 @@ const actions={
     $('#title').textContent='Cloning…';
     try{
       const {git,http,FS}=await loadGit();
-      const fs=new FS('git-'+Date.now()),dir='/repo',out={};
+      const repo='git-'+Date.now(),fs=new FS(repo),dir='/repo',out={},skipped=[];
       working('Cloning… connecting');
       await git.clone({fs,http,dir,url,corsProxy:'https://cors.isomorphic-git.org',onProgress:x=>working('Cloning… '+x.phase+(x.total?' '+Math.round(x.loaded/x.total*100)+'%':'')),singleBranch:true,depth:1});
       const walk=async(d,pre)=>{for(const name of await fs.promises.readdir(d)){
         if(name==='.git')continue;const full=d+'/'+name;
         if((await fs.promises.stat(full)).isDirectory()){out[pre+name+'/']='';await walk(full,pre+name+'/')}
         else if(isText(name))out[pre+name]=await fs.promises.readFile(full,'utf8');
+        else skipped.push(pre+name);
       }};
-      await walk(dir,'');idle();data.projects[n]={used:0,files:out};openProject(n);
+      await walk(dir,'');idle();data.projects[n]={used:0,files:out,repo,skipped};openProject(n);
     }catch(e){notify('Clone failed: '+e.message);show('projects')}
   },
   importZip(){choose('.zip',false,async([f])=>{try{
@@ -823,9 +824,9 @@ async function openRepo(P){
     for(const part of parts){d+='/'+part;await io.mkdir(d).catch(()=>{})}
     if(name)await io.writeFile(d+'/'+name,c,'utf8');
   }
-  return {git,fs,dir};
+  return {git,fs,dir,skip:new Set(P.skipped)};
 }
-const changes=async o=>(await o.git.statusMatrix(o)).filter(([,head,work,stage])=>!(head===1&&work===1&&stage===1));
+const changes=async o=>(await o.git.statusMatrix(o)).filter(([path,head,work])=>!(work===0&&o.skip?.has(path))).filter(([,head,work,stage])=>!(head===1&&work===1&&stage===1));
 let drawing=0,busy=false,gview='changes';
 async function drawGit(){
   const turn=++drawing,box=$('#git'),P=data.projects[data.current];
@@ -862,11 +863,30 @@ function describe(list){
   const t=[part('add',x=>!x[1]),part('update',x=>x[1]&&x[2]),part('delete',x=>!x[2])].filter(Boolean).join('; ');
   return t[0].toUpperCase()+t.slice(1);
 }
+function commitSheet(message){
+  return new Promise(done=>{
+    const d=el('dialog',''),f=document.createElement('form'),head=el('div',''),body=el('div',''),foot=el('div','');
+    f.method='dialog';head.className='dhead';body.className='dbody';foot.className='dfoot';
+    d.style.cssText='width:100%;max-width:480px;max-height:90%;margin:auto auto 0;border-radius:18px 18px 0 0;overflow:auto';
+    const x=el('button','',()=>d.close());x.type='button';x.ariaLabel='Close';x.innerHTML=icon('close');head.append(el('h2','Commit All'),x);
+    const box='display:block;width:100%;box-sizing:border-box;margin:6px 0 14px;padding:11px 13px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px';
+    const make=(tag,label,value)=>{const i=document.createElement(tag);i.value=value;i.ariaLabel=i.placeholder=label;i.required=true;i.style.cssText=box;return i};
+    const msg=make('textarea','Commit message',message),name=make('input','Author name',data.cred?.name||data.author||''),email=make('input','Author email',data.cred?.email||data.email||'');
+    email.type='email';msg.rows=2;
+    const cred=el('button','GitHub',async()=>{if(await credentials()){name.value=data.cred.name||name.value;email.value=data.cred.email||email.value}});cred.type='button';cred.style.cssText=box+';text-align:left';
+    body.append(el('label','Commit Message'),msg,el('label','Git Credentials'),cred,el('label','Author'),name,email);
+    const ok=el('button','Ok');ok.value='ok';ok.className='main';foot.append(ok);f.append(head,body,foot);d.append(f);document.body.append(d);
+    d.onclose=()=>{const good=d.returnValue==='ok'&&msg.value.trim();d.remove();done(good?{message:msg.value.trim(),author:{name:name.value.trim(),email:email.value.trim()}}:null)};
+    d.showModal();msg.select();
+  });
+}
 async function commitAll(){
   const c=await openRepo(data.projects[data.current]),list=await changes(c);
   if(!list.length)return notify('Nothing to commit.');
+  const info=await commitSheet(describe(list));if(!info)return;
   for(const [filepath,,work] of list)await c.git[work?'add':'remove']({...c,filepath});
-  await c.git.commit({...c,message:describe(list),author:{name:data.cred?.name||data.author||'Pocket Code user',email:data.cred?.email||'user@localhost'}});persist();
+  await c.git.commit({...c,...info});
+  data.author=info.author.name;data.email=info.author.email;if(data.cred)Object.assign(data.cred,info.author);persist();
 }
 /* replace the project's files with those saved in a commit */
 async function load(ref){
@@ -1054,6 +1074,7 @@ async function pullGitHub(){
   const mine=new Map(Object.entries(P.files).filter(([p])=>!p.endsWith('/')));
   const snap=new Map(),result=new Map(mine),clash=[];
   for(const path of new Set([...theirs.keys(),...old.keys(),...mine.keys()])){
+    if(P.skipped?.includes(path)&&!mine.has(path))continue; /* images etc. stay as Git has them */
     const r=theirs.get(path),w=mine.get(path),b=old.get(path);
     const wSha=w===undefined?undefined:await blobSha(w),bSha=b===undefined?undefined:await blobSha(b);
     let text;
