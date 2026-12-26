@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<title>Pocket Code</title>
+<title>Raven Codepad</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#202124">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))</script>
 <style>
 :root{--bg:#18191d;--panel:#202228;--line:#32353d;--text:#dcdee3;--dim:#8b8f9a;--accent:#8fabe0;--bad:#f08a85}
 :root.light{--bg:#fff;--panel:#f1f3f6;--line:#d9dee6;--text:#1c222c;--dim:#667085;--accent:#08776e;--bad:#c4302b}
