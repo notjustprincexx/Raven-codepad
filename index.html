@@ -977,18 +977,26 @@ async function pushGitHub(){
   }
   const sent=P.pushed??={},there=oid=>sent[repo+':'+oid]||oid;
   let start=local.length;
+  let onto=null,whole=false;
   if(!empty){
     if(head)start=local.findIndex(c=>there(c.oid)===head.object.sha);
     else start=await (async()=>{for(let i=0;i<local.length;i++)if(await api('/git/commits/'+there(local[i].oid),'GET',null,[404,422]))return i;return -1})();
-    if(start<0)return notify('GitHub has commits this project does not have. Nothing was pushed. Use an empty repository for now.');
+    if(start<0){
+      /* GitHub moved ahead, or the histories are unrelated: add ours on top, never force */
+      let base=-1;
+      for(let i=0;i<local.length;i++)if(await api('/git/commits/'+there(local[i].oid),'GET',null,[404,422])){base=i;break}
+      if(base===0)return notify('GitHub is ahead of this project. There is nothing new to push.');
+      if(!await sure('GitHub has commits this project does not have. Push your changes on top of them? Where a file you are pushing is also on GitHub, your whole file replaces it. Other GitHub files stay.','Push on top'))return;
+      onto=head.object.sha;whole=base<0;start=whole?1:base;
+    }
     if(head&&start===0)return notify('Already up to date.');
   }
   const snapshot=async oid=>{const m=new Map();if(oid)for(const f of await o.git.listFiles({...o,ref:oid}))m.set(f,new TextDecoder().decode((await o.git.readBlob({...o,oid,filepath:f})).blob));return m};
   const date=a=>new Date(a.timestamp*1000).toISOString();
-  let tip=start<local.length?there(local[start].oid):null;
+  let tip=onto||(start<local.length?there(local[start].oid):null);
   for(let i=start-1;i>=0;i--){
     working('Pushing commit '+(start-i)+' of '+start+'…');
-    const {oid,commit:c}=local[i],now=await snapshot(oid),before=await snapshot(c.parent[0]);
+    const {oid,commit:c}=local[i],now=await snapshot(oid),before=await snapshot(whole?null:c.parent[0]);
     const tree=[...now].filter(([f,t])=>before.get(f)!==t).map(([path,content])=>({path,mode:'100644',type:'blob',content}));
     for(const path of before.keys())if(!now.has(path))tree.push({path,mode:'100644',type:'blob',sha:null});
     const base=tip?(await api('/git/commits/'+tip)).tree.sha:undefined;
