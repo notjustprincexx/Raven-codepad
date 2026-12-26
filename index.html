@@ -911,7 +911,9 @@ async function drawGit(){
     const commit=wide('commit','Commit',()=>gitDo(commitAll));
     const bar=el('div','');bar.className='gtabs';
     for(const [k,t] of [['changes','Changes '+list.length],['history','History']]){const x=el('button',t,()=>{gview=k;drawGit()});if(gview===k)x.className='on';bar.append(x)}
-    const tag=el('span','');tag.append(deco(el('button','',()=>gitMenu(branch)),'branch',branch));bar.append(tag);
+    const tag=el('span','');tag.append(deco(el('button','',()=>gitMenu(branch)),'branch',branch));const waiting=ahead.commits?(ahead.files.length||ahead.commits):0;tag.dataset.ahead=waiting;
+    if(waiting){const up=el('b','↑'+waiting);up.style.cssText='color:#8fabe3;margin-left:6px';up.ariaLabel=waiting+' to push';tag.firstChild.append(up)}
+    bar.append(tag);
     const rows=gview==='changes'
       ?list.map(([p,head,work])=>{const d=el('div',p);d.className='change';const mark=el('b',!head?'U':!work?'D':'M');mark.className=mark.textContent;d.append(mark);return d})
       :log.map(({oid,commit:c})=>{const d=el('div',c.message.trim());d.className='change';const m=el('div','');m.append(d.textContent,el('small',oid.slice(0,7)+' · '+c.author.name+' · '+ago(c.author.timestamp*1000)));d.replaceChildren(m);d.onclick=()=>gitDo(()=>restore(oid,c.message.trim()));return d});
@@ -989,6 +991,8 @@ async function revertAll(){
 const later=(what,ic)=>[what,'Not built yet',()=>notify(what+' is not built yet.'),ic];
 function gitMenu(branch){
   sheet(branch,[['Commit All','',()=>gitDo(commitAll),'commit'],['Fetch','',()=>gitDo(fetchGitHub),'fetch'],['Pull','',()=>gitDo(pullGitHub),'pull'],['Push','',()=>gitDo(pushSheet),'push'],['Git Credentials','',()=>credentials(),'key'],['Branches','',()=>gitDo(branches),'branch'],['Remotes','',()=>gitDo(remotes),'remote'],later('Pull Request','request'),['Revert All','',()=>gitDo(revertAll),'revert']]);
+  const waiting=+($('#git .gtabs>span')?.dataset.ahead||0),push=[...document.querySelectorAll('.sheet button')].find(b=>b.textContent==='Push');
+  if(waiting&&push){const n=el('b',waiting);n.style.cssText='position:absolute;top:8px;right:8px;min-width:20px;padding:0 4px;border-radius:10px;background:#3f6ec6;color:#fff;font-size:12px;line-height:20px;text-align:center';push.style.position='relative';push.append(n)}
   const tiles=el('div','');tiles.className='tiles';tiles.append(...[...$('.sheet').children].slice(1,5));$('.sheet').children[0].after(tiles);
   tiles.querySelectorAll('small').forEach(x=>x.textContent='Soon');
 }
@@ -1218,7 +1222,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 apply();reset();
 /* reopen the last project and file */
 const lastProject=data.projects[data.current];
-if(lastProject){show('editor');if(lastProject.last in lastProject.files)open(lastProject.last)}else show('projects');
+if(lastProject){if(Object.keys(lastProject.files).length)tab='files';show('editor');if(lastProject.last in lastProject.files)open(lastProject.last)}else show('projects');
 </script>
 </body>
 </html>
