@@ -325,6 +325,31 @@ dialog.bsheet{margin:auto;border-radius:16px}
 .sheet .brfoot button{display:flex;align-items:center;gap:8px;border:0;border-radius:8px;padding:11px 16px;color:var(--accent)}
 .sheet .brfoot .add{background:#3f6ec6;color:#fff}
 </style>
+<style>
+.cm-editor .cm-panels.cm-panels-bottom{order:-1;border:0;border-bottom:1px solid var(--line)}
+.cm-editor .cm-panel.cm-search{display:grid;grid-template-columns:44px 44px 44px 1fr 76px 44px;gap:8px 4px;padding:10px;background:#1b1d22;font-family:inherit}
+.cm-editor .cm-search br,.cm-editor .cm-search [name=select]{display:none}
+.cm-editor .cm-search input,.cm-editor .cm-search button,.cm-editor .cm-search label{margin:0;min-width:0;height:44px;box-sizing:border-box;border-radius:10px;font-size:14px}
+.cm-editor .cm-search button{background:none;border:0;color:var(--text);padding:0}
+.cm-editor .cm-search .cm-textfield{background:#0f1013;border:1px solid #3a3d47;color:var(--text);font-size:16px;padding:0 12px;width:100%}
+.cm-editor .cm-search .stabs{grid-area:1/1/2/6;display:flex;gap:4px;padding:3px;background:#0f1013;border-radius:10px;height:44px;box-sizing:border-box}
+.cm-editor .cm-search .stabs button{flex:1;height:38px;border-radius:8px}
+.cm-editor .cm-search[data-tab=find] .stabs button:first-child,.cm-editor .cm-search[data-tab=replace] .stabs button:last-child{background:#3a3e49}
+.cm-editor .cm-search [name=close]{position:static;grid-area:1/6;font-size:22px}
+.cm-editor .cm-search [name=search]{grid-area:2/1/3/5;padding-right:80px}
+.cm-editor .cm-search .scount{grid-area:2/1/3/5;justify-self:end;align-self:center;padding-right:10px;font-size:13px;color:var(--dim);pointer-events:none}
+.cm-editor .cm-search [name=prev]{grid-area:2/5;font-size:20px;line-height:1;padding-top:8px}
+.cm-editor .cm-search [name=next]{grid-area:2/6;font-size:20px;line-height:1;padding-bottom:8px}
+.cm-editor .cm-search [name=replace]:is(input){grid-area:3/1/4/5}
+.cm-editor .cm-search button[name=replace]{grid-area:3/5;color:var(--accent)}
+.cm-editor .cm-search [name=replaceAll]{grid-area:3/6;color:var(--accent)}
+.cm-editor .cm-search[data-tab=find] [name=replace],.cm-editor .cm-search[data-tab=find] [name=replaceAll]{display:none}
+.cm-editor .cm-search label{display:flex;align-items:center;justify-content:center;background:#2a2d35;color:var(--text);position:relative}
+.cm-editor .cm-search label input{position:absolute;inset:0;width:100%;opacity:0}
+.cm-editor .cm-search label:has(:checked){background:#3f6ec6;color:#fff}
+.cm-editor .cm-search .scase{grid-column:1}.cm-editor .cm-search .sword{grid-column:2}.cm-editor .cm-search .sre{grid-column:3}
+.cm-editor .cm-search label{grid-row:4}
+</style>
 <div class="shade" id="sheet"><div class="sheet"></div></div>
 <input type="file" id="pick" hidden>
 <script>
@@ -582,6 +607,33 @@ const files=()=>data.projects[data.current]?.files;
 
 /* editor: CodeMirror 6, plain textarea if it cannot load */
 let cmError='', CM=null, view=null, area=null, states={}, tabs=[], active=null, dirty=new Set(), timer;
+/* search panel: top layout with Find and Replace tabs, around CodeMirror's own controls */
+function dressSearch(){
+  const box=view?.dom.querySelector('.cm-search');if(!box)return;
+  const q=n=>box.querySelector('[name='+n+']');
+  if(!box.dataset.tab){
+    box.dataset.tab='find';
+    const tabs=el('div',''),count=el('span','');tabs.className='stabs';count.className='scount';
+    for(const t of ['Find','Replace']){const b=el('button',t,()=>{box.dataset.tab=t.toLowerCase()});b.type='button';tabs.append(b)}
+    box.append(tabs,count);
+    for(const [n,short,long] of [['case','Aa','Match case'],['word','W','Whole word'],['re','.*','Regular expression']]){const i=q(n);i.setAttribute('aria-label',long);i.parentNode.className='s'+n;i.parentNode.lastChild.textContent=short}
+    for(const [n,text,label] of [['prev','⌃','Previous'],['next','⌄','Next'],['replaceAll','All','Replace all'],['replace','Replace','Replace']]){const b=box.querySelector('button[name='+n+']');if(b){b.textContent=text;b.setAttribute('aria-label',label)}}
+    for(const e of ['input','change','keyup','click'])box.addEventListener(e,()=>setTimeout(countSearch));
+  }
+  countSearch();
+}
+function countSearch(){
+  const box=view?.dom.querySelector('.cm-search'),out=box?.querySelector('.scount');if(!out)return;
+  const q=n=>box.querySelector('[name='+n+']'),text=q('search').value;
+  if(!text){out.textContent='';return}
+  try{
+    let src=q('re').checked?text:text.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    if(q('word').checked)src='(?<![\\p{L}\\p{N}_])(?:'+src+')(?![\\p{L}\\p{N}_])';
+    const all=[...view.state.doc.toString().matchAll(new RegExp(src,'gm'+(q('case').checked?'':'i')+(q('word').checked?'u':'')))];
+    const at=all.findIndex(m=>m.index===view.state.selection.main.from);
+    out.textContent=all.length?(at<0?all.length+' found':at+1+' of '+all.length):'No results';
+  }catch{out.textContent='Bad pattern'}
+}
 /* editor colours to match the app */
 function spckLook({EditorView,HighlightStyle,syntaxHighlighting,tags:t}){
   const ui=EditorView.theme({'&':{backgroundColor:'#18191d',color:'#dcdee3'},'.cm-gutters':{backgroundColor:'#18191d',color:'#6b6f7a',border:'0'},
@@ -599,7 +651,7 @@ try{
 }catch(e){console.warn(e);CM=null;cmError=e.message}
 
 const look=()=>[data.set.wrap?CM.EditorView.lineWrapping:[],data.set.light?[]:CM.dark,CM.EditorView.theme({'&':{fontSize:data.set.size+'px'}})];
-const makeState=(path,text)=>CM.EditorState.create({doc:text,extensions:[CM.basicSetup,CM.keymap.of([CM.indentWithTab]),CM.langs[path.split('.').pop()]?.()??[],CM.conf.of(look()),CM.EditorView.updateListener.of(u=>{if(u.docChanged)changed();if(u.selectionSet||u.docChanged)status()})]});
+const makeState=(path,text)=>CM.EditorState.create({doc:text,extensions:[CM.basicSetup,CM.keymap.of([CM.indentWithTab]),CM.langs[path.split('.').pop()]?.()??[],CM.conf.of(look()),CM.EditorView.updateListener.of(u=>{if(u.docChanged)changed();if(u.selectionSet||u.docChanged)status();dressSearch()})]});
 const text=()=>view?view.state.doc.toString():area.value;
 function status(){
   /* grey out undo and redo when there is nothing to do; the basic editor can't tell, so they stay lit there */
