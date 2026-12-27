@@ -893,6 +893,7 @@ function paintConsole(){
   box.classList.toggle('on',on);conDraw();
 }
 /* preview: sandboxed frame with local CSS, JS and SVG inlined */
+let shown=''; /* the page now in Preview, for Open in Browser */
 function run(){
   const F=files(),log=$('#log');log.textContent='';if(!F)return;
   const page=pages[at]??(active?.endsWith('.html')?active:Object.keys(F).find(p=>p.endsWith('index.html')));
@@ -906,7 +907,7 @@ function run(){
   const spy=doc.createElement('script');spy.textContent="try{const never=new Promise(()=>{});Object.defineProperty(navigator,'serviceWorker',{value:{register:()=>never,ready:never,addEventListener(){}}})}catch{}addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]'),h=a&&a.getAttribute('href');if(!h||e.defaultPrevented||/^[a-z]+:|^\\/\\//i.test(h))return;e.preventDefault();if(h[0]==='#')document.getElementById(h.slice(1))?.scrollIntoView();else parent.postMessage({nav:h},'*')});onerror=(m,s,l)=>parent.postMessage({err:m+' (line '+l+')'},'*');onunhandledrejection=e=>parent.postMessage({err:String(e.reason)},'*');console.error=(...a)=>parent.postMessage({err:a.join(' ')},'*')";
   doc.head.prepend(spy);
   const agent=doc.createElement('script');agent.id='raven-agent';agent.textContent='('+previewConsole+')()';doc.head.prepend(agent);con.rows=[];conDraw();
-  $('#frame').srcdoc='<!doctype html>'+doc.documentElement.outerHTML;
+  $('#frame').srcdoc=shown='<!doctype html>'+doc.documentElement.outerHTML;
 }
 let pages=[],at=0,res=0,zoom=false;
 function reload(){$('#log').textContent='';run()}
@@ -926,7 +927,7 @@ function previewMenu(){
   const m=el('div',''),shade=el('div','');m.id='pmenu';shade.id='pshade';
   const close=()=>{m.remove();shade.remove()};shade.onclick=close;
   const item=(text,fn,off)=>{const b=el('button',text,()=>{close();fn()});b.disabled=!!off;m.append(b)};
-  item('Open in Browser…',()=>notify('Open in Browser needs the Android app, which is not built yet.'));
+  item('Open in Browser…',()=>window.RavenBar?.open?RavenBar.open(shown):notify('Open in Browser works in the latest Raven Codepad Android app.'));
   item('Back',()=>{at--;reload()},at<1);
   item('Forward',()=>{at++;reload()},at>=pages.length-1);
   item('Zooming '+(zoom?'☑':'☐'),()=>{zoom=!zoom;setZoom(zoom)});
