@@ -311,6 +311,20 @@ dialog.bsheet{margin:auto;border-radius:16px}
 <div class="panel" id="p-account"><div class="head"><b>Account</b></div><div class="list" id="account"></div></div>
 <div class="panel" id="p-find"><div class="head"><b>Search</b></div><input type="search" id="q" placeholder="Search names and contents"><div class="list" id="results"></div></div>
 </aside></div>
+<style>
+.sheet .brfind{margin:12px 16px 4px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--text);font-size:16px}
+.sheet h4{margin:14px 18px 6px;font-size:12px;letter-spacing:.12em;color:var(--dim);white-space:pre}
+.sheet .br{display:flex;align-items:center;margin:0 10px;border-radius:10px}
+.sheet .br.cur{background:color-mix(in srgb,#3f6ec6 30%,transparent)}
+.sheet .br button{border:0;background:none;padding:10px}
+.sheet .br button:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:14px}
+.sheet .br span{min-width:0}
+.sheet .br small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet .br i{font-style:normal;font-size:13px;margin-left:10px;color:var(--accent)}
+.sheet .brfoot{display:flex;justify-content:flex-end;gap:12px;padding:12px 16px;margin-top:10px;border-top:1px solid var(--line)}
+.sheet .brfoot button{display:flex;align-items:center;gap:8px;border:0;border-radius:8px;padding:11px 16px;color:var(--accent)}
+.sheet .brfoot .add{background:#3f6ec6;color:#fff}
+</style>
 <div class="shade" id="sheet"><div class="sheet"></div></div>
 <input type="file" id="pick" hidden>
 <script>
@@ -1259,15 +1273,18 @@ async function commitAll(){
 async function load(ref){
   const P=data.projects[data.current],o=await openRepo(P),oid=await o.git.resolveRef({...o,ref});
   const out=Object.fromEntries(Object.keys(P.files).filter(k=>k.endsWith('/')).map(k=>[k,'']));
+  const skipped=new Set(P.skipped);
   for(const filepath of await o.git.listFiles({...o,ref:oid})){
+    if(!isText(filepath)){skipped.add(filepath);continue}
     const parts=filepath.split('/').slice(0,-1);parts.forEach((x,i)=>out[parts.slice(0,i+1).join('/')+'/']='');
     out[filepath]=new TextDecoder().decode((await o.git.readBlob({...o,oid,filepath})).blob);
   }
-  save();P.files=out;persist();reset();if(P.last in out)open(P.last);
+  save();P.files=out;P.skipped=[...skipped];persist();reset();if(P.last in out)open(P.last);
 }
 async function syncIndex(){
   const P=data.projects[data.current],o=await openRepo(P);
-  for(const filepath of await o.git.listFiles(o))if(!(filepath in P.files))await o.git.remove({...o,filepath});
+  for(const filepath of await o.git.listFiles(o))if(!(filepath in P.files)&&!o.skip.has(filepath))await o.git.remove({...o,filepath});
+  for(const filepath of o.skip)await o.git.resetIndex({...o,filepath});
   for(const filepath in P.files)if(!filepath.endsWith('/'))await o.git.add({...o,filepath});
 }
 async function clean(){
@@ -1302,11 +1319,86 @@ const createBranch=()=>gitDo(async()=>{
   const n=await ask('New Branch','',{place:'Branch name'});if(!n)return;
   const c=await openRepo(data.projects[data.current]);await c.git.branch({...c,ref:n,checkout:true});
 });
+const githubRepo=async o=>(await o.git.listRemotes(o)).find(x=>x.remote==='origin')?.url.match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)(\.git)?\/?$/)?.[1];
+function githubApi(repo){
+  return async path=>{
+    const res=await fetch('https://api.github.com/repos/'+repo+path,{cache:'no-store',headers:{Authorization:'Bearer '+data.cred.token,Accept:'application/vnd.github+json'}});
+    const out=await res.json().catch(()=>({}));
+    if(!res.ok)throw Error('GitHub '+res.status+': '+(out.message||'request failed'));
+    return out;
+  };
+}
+/* copy a GitHub branch into the local repository without touching the project's files */
+async function downloadBranch(o,P,repo,name){
+  const api=githubApi(repo),{git,fs,dir}=o;
+  const head=await api('/commits/'+encodeURIComponent(name));
+  const list=await api('/git/trees/'+head.commit.tree.sha+'?recursive=1');
+  if(list.truncated)throw Error('This branch is too large to download here.');
+  const root={};
+  for(const f of list.tree){
+    if(f.type==='tree')continue;
+    if(f.type==='blob'){
+      try{await git.readBlob({fs,dir,oid:f.sha})}
+      catch{const x=await api('/git/blobs/'+f.sha);await git.writeBlob({fs,dir,blob:Uint8Array.from(atob(x.content.replace(/\s/g,'')),c=>c.charCodeAt(0))})}
+    }
+    const parts=f.path.split('/'),file=parts.pop();
+    let at=root;for(const part of parts)at=at[part]??={};
+    at[file]={mode:f.mode,oid:f.sha,type:f.type};
+  }
+  const write=node=>Promise.all(Object.entries(node).map(async([path,v])=>typeof v.oid==='string'?{path,...v}:{path,mode:'040000',type:'tree',oid:await write(v)})).then(tree=>git.writeTree({fs,dir,tree}));
+  const a=head.commit.author,who={name:a.name,email:a.email,timestamp:Math.floor(Date.parse(a.date)/1000),timezoneOffset:0};
+  const oid=await git.writeCommit({fs,dir,commit:{tree:await write(root),parent:[],message:head.commit.message+'\n',author:who,committer:who}});
+  for(const ref of ['refs/heads/'+name,'refs/remotes/origin/'+name])await git.writeRef({fs,dir,ref,value:oid,force:true});
+  (P.pushed??={})[repo+':'+oid]=head.sha;persist();
+}
+async function fetchBranches(){
+  if(!data.cred&&!await credentials())return;
+  const P=data.projects[data.current],o=await openRepo(P),repo=await githubRepo(o);
+  if(!repo)return notify('Add a GitHub repository first: Remotes, Add Remote.');
+  working('Fetching branches…');
+  P.remoteBranches=(await githubApi(repo)('/branches?per_page=100')).map(b=>b.name);
+  persist();idle();await branches();
+}
 async function branches(){
-  const o=await openRepo(data.projects[data.current]),now=await o.git.currentBranch(o),all=await o.git.listBranches(o);
-  sheet('Branches',[['Create Branch','Starts from where you are now',createBranch,'add'],
-    ...all.map(n=>[n,n===now?'Current':'Tap to switch',()=>{if(n!==now)gitDo(()=>switchTo(n))},'branch']),
-    ...all.filter(n=>n!==now).map(n=>['Delete '+n,'',()=>gitDo(async()=>{if(await sure('Delete branch '+n+'?','Delete')){const c=await openRepo(data.projects[data.current]);await c.git.deleteBranch({...c,ref:n})}}),'close'])]);
+  const P=data.projects[data.current],o=await openRepo(P),now=await o.git.currentBranch(o),local=await o.git.listBranches(o);
+  const tracked=await o.git.listBranches({...o,remote:'origin'}).catch(()=>[]);
+  const remote=[...new Set([...tracked,...(P.remoteBranches??[])])].filter(n=>n!=='HEAD');
+  const info=async ref=>{try{
+    const [c]=await o.git.log({...o,ref,depth:1});
+    const sent=Object.entries(P.pushed??{}).find(([k])=>k.endsWith(':'+c.oid))?.[1];
+    return (sent||c.oid).slice(0,7)+' · '+c.commit.message.split('\n')[0]+' · '+ago(c.commit.committer.timestamp*1000);
+  }catch{return 'Not downloaded yet'}};
+  const checkout=n=>gitDo(async()=>{
+    if(n===now||!await clean())return;
+    if(!(await o.git.listBranches(await openRepo(P))).includes(n)){
+      if(!data.cred&&!await credentials())return;
+      const c=await openRepo(P),repo=await githubRepo(c);
+      if(!repo)return notify('Add a GitHub repository first: Remotes, Add Remote.');
+      working('Downloading '+n+'…');await downloadBranch(c,P,repo,n);idle();
+    }
+    await switchTo(n);
+  });
+  const remove=n=>gitDo(async()=>{if(await sure('Delete branch '+n+'?','Delete')){const c=await openRepo(P);await c.git.deleteBranch({...c,ref:n})}});
+  const row=async(n,isLocal)=>{
+    const current=isLocal&&n===now,r=el('div',''),main=el('button','',()=>{sheet();checkout(n)}),title=el('b',n);
+    r.className='br'+(current?' cur':'');r.dataset.name=n.toLowerCase();
+    if(current)title.append(el('i','Current'));
+    main.insertAdjacentHTML('afterbegin',icon('branch'));
+    const words=el('span','');words.append(title,el('small',await info((isLocal?'':'refs/remotes/origin/')+n)));main.append(words);r.append(main);
+    const items=current?[]:[['Switch to branch','branch',()=>{sheet();checkout(n)}],...(isLocal?[['Delete','close',()=>{sheet();remove(n)}]]:[])];
+    if(items.length){const more=el('button','⋯',()=>drop(more,items));more.ariaLabel='Branch options';r.append(more)}
+    return r;
+  };
+  const group=async(label,names,isLocal)=>{const g=el('div','');g.append(el('h4',label+'  '+names.length));for(const n of names)g.append(await row(n,isLocal));return g};
+  const head=el('div',''),search=el('input',''),foot=el('div','');
+  head.className='top';head.append(el('b','Branches'),deco(el('button','',()=>sheet()),'close'));
+  Object.assign(search,{type:'search',placeholder:'Search Branch',className:'brfind',autocapitalize:'off',spellcheck:false});
+  search.oninput=()=>{for(const r of $('.sheet').querySelectorAll('.br'))r.style.display=r.dataset.name.includes(search.value.trim().toLowerCase())?'':'none'};
+  foot.className='brfoot';
+  const get=el('button','Fetch',()=>{sheet();gitDo(fetchBranches)}),add=el('button','+ Create Branch',()=>{sheet();createBranch()});
+  get.insertAdjacentHTML('afterbegin',icon('fetch'));add.className='add';foot.append(get,add);
+  $('.sheet').replaceChildren(head,search,await group('LOCAL',local,true),await group('ORIGIN',remote,false),foot);
+  $('#sheet').classList.add('on');
 }
 async function remotes(){
   const o=await openRepo(data.projects[data.current]),all=await o.git.listRemotes(o);
