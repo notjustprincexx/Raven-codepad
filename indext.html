@@ -460,7 +460,7 @@ try{
   const old=await new Promise((ok,no)=>{const r=db.transaction('s').objectStore('s').get('data');r.onsuccess=()=>ok(r.result);r.onerror=no});
   if(old)data=old;
 }catch{db=null;notify('Storage could not be opened. Work from this session will not be kept.')}
-const persist=()=>{if(!db)return;const t=db.transaction('s','readwrite');t.objectStore('s').put(data,'data');t.onabort=()=>notify('Save failed. Device storage may be full.')};
+const persist=()=>{if(!db)return;badgeSoon();const t=db.transaction('s','readwrite');t.objectStore('s').put(data,'data');t.onabort=()=>notify('Save failed. Device storage may be full.')};
 const files=()=>data.projects[data.current]?.files;
 
 /* editor: CodeMirror 6, plain textarea if it cannot load */
@@ -859,7 +859,22 @@ const script=u=>new Promise((ok,no)=>{const t=Object.assign(document.createEleme
 const loadZip=async()=>{if(!window.JSZip)await script('jszip@3.10.1/dist/jszip.min.js')};
 const loadGit=async()=>window.GitLib;
 const dir='/repo';
-async function openRepo(P){
+/* one job at a time: opening a repository rewrites its working folder */
+function queued(job){const r=(queued.last??Promise.resolve()).then(job);queued.last=r.catch(()=>{});return r}
+const openRepo=P=>queued(()=>writeRepo(P));
+const scan=P=>queued(async()=>{const o=await writeRepo(P);return {o,list:await changes(o)}});
+/* the number on the Git tab: files changed since the last commit */
+function badge(n){const b=$('[data-tab=git]');if(b)b.dataset.n=n||''}
+function badgeSoon(){
+  clearTimeout(badgeSoon.t);
+  badgeSoon.t=setTimeout(async()=>{
+    const P=data.projects[data.current];
+    if(!P?.repo)return badge(0);
+    if(busy)return; /* drawGit runs when the Git action ends */
+    try{const {list}=await scan(P);if(P===data.projects[data.current])badge(list.length)}catch(e){console.warn(e)}
+  },500);
+}
+async function writeRepo(P){
   const {git,FS}=await loadGit(),fs=new FS(P.repo),io=fs.promises;
   const clear=async d=>{for(const n of await io.readdir(d)){if(n==='.git')continue;const f=d+'/'+n;if((await io.stat(f)).isDirectory()){await clear(f);await io.rmdir(f)}else await io.unlink(f)}};
   await io.mkdir(dir).catch(()=>{});await clear(dir);
@@ -938,7 +953,7 @@ function graph(log){
 async function drawGit(){
   const turn=++drawing,box=$('#git'),P=data.projects[data.current];
   const note=t=>{const e=el('p',t);e.className='empty';return e};
-  delete $('[data-tab=git]').dataset.n;
+  if(!P?.repo)badge(0);
   if(!P)return box.replaceChildren(note('Open a project first.'));
   if(!P.repo){
     const b=wide('clone','Initialize Repository',()=>gitDo(async()=>{
@@ -949,7 +964,7 @@ async function drawGit(){
   }
   box.replaceChildren(note('Checking for changes…'));
   try{
-    const o=await openRepo(P),list=await changes(o),log=await o.git.log(o).catch(e=>{if(e.code==='NotFoundError')return[];throw e});
+    const {o,list}=await scan(P),log=await o.git.log(o).catch(e=>{if(e.code==='NotFoundError')return[];throw e});
     const ahead=await unpushed(o,P,log);
     if(turn!==drawing)return;
     const branch=await o.git.currentBranch(o)||'main';
@@ -967,7 +982,7 @@ async function drawGit(){
       if(waiting){const n=el('b',waiting);n.style.cssText='min-width:24px;padding:0 7px;border-radius:12px;background:#3f6ec6;color:#fff;font-size:14px;line-height:24px;text-align:center';push.append(n)}
       foot.append(commit,push)}
     box.replaceChildren(bar,...(rows.length?rows:[note(gview==='changes'?'Nothing to commit.':'No Commits Found')]),foot);
-    $('[data-tab=git]').dataset.n=list.length||'';
+    badge(list.length);
   }catch(e){if(turn===drawing)box.replaceChildren(note('Git could not load: '+e.message+'. Tap Refresh to try again.'))}
 }
 /* message and author are filled in, so committing is one tap */
@@ -1250,7 +1265,7 @@ async function gitDo(fn){
 $('#grefresh').onclick=()=>{if(!busy)drawGit()};
 
 function tabTo(t){
-  tab=t;
+  tab=t;badgeSoon();
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
   document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));
   ({nav:drawNav,files:drawFiles,find:drawSearch,git:drawGit})[t]();
