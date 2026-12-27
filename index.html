@@ -171,6 +171,14 @@ dialog[open],#selmenu{animation:pop .13s ease-out}
 #pmenu{position:fixed;z-index:9;top:calc(env(safe-area-inset-top) + 6px);right:6px;min-width:220px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.5);animation:pop .13s ease-out;transform-origin:top right}
 #pmenu button{padding:14px 18px;text-align:left}
 #pmenu button:disabled{opacity:.35}
+dialog.bsheet{width:100%;max-width:480px;max-height:90%;margin:auto auto 0;border-radius:20px 20px 0 0;overflow:auto}
+.bsheet .dhead,.bsheet .dfoot{border:0}
+.bsheet .dfoot button.main{width:100%;margin:0;padding:13px;border-radius:12px}
+.bcard{background:var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.bcard:first-child{display:flex;justify-content:space-between}
+.bcard>div{display:flex;justify-content:space-between;gap:12px;overflow-wrap:anywhere;padding:3px 0}
+.sheet .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 16px;padding:0;border:0;overflow:visible}
+.sheet .tiles button,.sheet .tiles button+button{align-items:flex-start;margin:0;padding:14px;border:0;border-radius:14px;background:var(--line);font-size:14px;text-align:left}
 </style>
 </head>
 <body style="visibility:hidden">
@@ -883,16 +891,17 @@ async function pushSheet(){
   const go=await new Promise(done=>{
     const d=el('dialog',''),f=document.createElement('form'),head=el('div',''),body=el('div',''),foot=el('div','');
     f.method='dialog';head.className='dhead';body.className='dbody';foot.className='dfoot';
-    d.style.cssText='width:100%;max-width:480px;max-height:90%;margin:auto auto 0;border-radius:18px 18px 0 0;overflow:auto';
+    d.className='bsheet';
     const x=el('button','',()=>d.close());x.type='button';x.ariaLabel='Close';x.innerHTML=icon('close');head.append(el('h2','Push'),x);
-    const line=(label,value)=>{const r=el('div','');r.style.cssText='display:flex;justify-content:space-between;gap:12px;padding:8px 0';const v=el('b',value);v.style.overflowWrap='anywhere';r.append(el('span',label),v);return r};
-    const cred=el('button','GitHub',()=>credentials());cred.type='button';cred.style.cssText='border:1px solid var(--line);border-radius:10px;padding:8px 16px';
-    const who=line('Git Credentials','');who.lastChild.replaceWith(cred);who.style.alignItems='center';
-    const n=list.length;
-    body.append(line('Remote','origin'),line('Repository',url.replace(/^https:\/\/github\.com\/|\.git$/g,'')),line('Branch',branch),who,line('To push',n+(n===1?' file, ':' files, ')+commits+(commits===1?' commit':' commits')));
-    for(const name of list.slice(0,8)){const r=el('small',name);r.style.cssText='display:block;color:var(--dim);overflow-wrap:anywhere';body.append(r)}
-    if(n>8)body.append(el('small','and '+(n-8)+' more'));
-    const ok=el('button','Push');ok.value='ok';ok.className='main';foot.append(ok);f.append(head,body,foot);d.append(f);document.body.append(d);
+    const n=list.length,card=(...kids)=>{const c=el('div','');c.className='bcard';c.append(...kids);return c};
+    const flow=card(el('b',branch),el('span','→'),el('b','origin'));
+    const rows=list.slice(0,8).map(name=>{const r=el('div',''),t=P.files[name],size=t===undefined?'':new TextEncoder().encode(t).length;
+      r.append(el('span',name),el('small',t===undefined?'removed':size<1024?size+' B':(size/1024).toFixed(1)+' KB'));return r});
+    if(n>8)rows.push(el('small','and '+(n-8)+' more'));
+    if(!n)rows.push(el('small',commits+(commits===1?' commit':' commits')+' waiting'));
+    const cred=el('button',url.replace(/^https:\/\/github\.com\/|\.git$/g,'')+' · GitHub account',()=>credentials());cred.type='button';cred.style.cssText='color:var(--dim);font-size:13px;padding:6px 0';
+    body.append(flow,card(...rows),cred);
+    const ok=el('button',n?'Push '+n+(n===1?' file':' files'):'Push');ok.value='ok';ok.className='main';foot.append(ok);f.append(head,body,foot);d.append(f);document.body.append(d);
     d.onclose=()=>{const good=d.returnValue==='ok';d.remove();done(good)};
     d.showModal();
   });
@@ -923,7 +932,7 @@ function graph(log){
     let out='';
     before.forEach((o,i)=>{if(!o)return;if(o===oid)out+=line(i,'0',at,'50%',i);else if(after[i]===o)out+=line(i,'0',i,'100%',i)});
     for(const j of down)out+=line(at,'50%',j,'100%',j);
-    return `<svg width="${wide}" style="flex:none;align-self:stretch;min-height:56px" aria-hidden="true">${out}<circle cx="${x(at)}" cy="50%" r="4.5" fill="var(--panel)" stroke="${c(at)}" stroke-width="2"/></svg>`;
+    return `<div style="flex:none;position:relative;width:${wide}px"><svg width="100%" height="100%" style="position:absolute;inset:0" aria-hidden="true">${out}<circle cx="${x(at)}" cy="50%" r="4.5" fill="var(--panel)" stroke="${c(at)}" stroke-width="2"/></svg></div>`;
   });
 }
 async function drawGit(){
@@ -953,8 +962,10 @@ async function drawGit(){
     const lines=gview==='history'?graph(log):[];
     const rows=gview==='changes'
       ?list.map(([p,head,work])=>{const d=el('div',p);d.className='change';const mark=el('b',!head?'U':!work?'D':'M');mark.className=mark.textContent;d.append(mark);return d})
-      :log.map(({oid,commit:c},i)=>{const d=el('div',c.message.trim());d.className='change';const m=el('div','');m.append(d.textContent,el('small',oid.slice(0,7)+' · '+c.author.name+' · '+ago(c.author.timestamp*1000)));d.replaceChildren(m);d.style.cssText='display:flex;justify-content:flex-start;align-items:stretch;gap:8px;margin:0;padding:0 16px 0 8px;border:0';m.style.cssText='padding:9px 0;min-width:0;align-self:center';d.insertAdjacentHTML('afterbegin',lines[i]);d.onclick=()=>gitDo(()=>restore(oid,c.message.trim()));return d});
-    const foot=el('div','');foot.className='gfoot';if(gview==='changes'&&(list.length||ahead.commits))foot.append(commit,wide('push',ahead.files.length?'Push '+ahead.files.length:'Push',()=>gitDo(pushSheet)));
+      :log.map(({oid,commit:c},i)=>{const d=el('div',c.message.trim());d.className='change';const m=el('div','');m.append(d.textContent,el('small',oid.slice(0,7)+' · '+c.author.name+' · '+ago(c.author.timestamp*1000)));d.replaceChildren(m);d.style.cssText='display:flex;justify-content:flex-start;align-items:stretch;gap:8px;margin:0;padding:0 16px 0 8px;border:0';m.style.cssText='padding:5px 0;min-width:0;line-height:1.3';d.insertAdjacentHTML('afterbegin',lines[i]);d.onclick=()=>gitDo(()=>restore(oid,c.message.trim()));return d});
+    const foot=el('div','');foot.className='gfoot';if(gview==='changes'&&(list.length||ahead.commits)){const push=wide('push','Push',()=>gitDo(pushSheet));
+      if(waiting){const n=el('b',waiting);n.style.cssText='min-width:24px;padding:0 7px;border-radius:12px;background:#3f6ec6;color:#fff;font-size:14px;line-height:24px;text-align:center';push.append(n)}
+      foot.append(commit,push)}
     box.replaceChildren(bar,...(rows.length?rows:[note(gview==='changes'?'Nothing to commit.':'No Commits Found')]),foot);
     $('[data-tab=git]').dataset.n=list.length||'';
   }catch(e){if(turn===drawing)box.replaceChildren(note('Git could not load: '+e.message+'. Tap Refresh to try again.'))}
@@ -969,7 +980,7 @@ function commitSheet(message){
   return new Promise(done=>{
     const d=el('dialog',''),f=document.createElement('form'),head=el('div',''),body=el('div',''),foot=el('div','');
     f.method='dialog';head.className='dhead';body.className='dbody';foot.className='dfoot';
-    d.style.cssText='width:100%;max-width:480px;max-height:90%;margin:auto auto 0;border-radius:18px 18px 0 0;overflow:auto';
+    d.className='bsheet';
     const x=el('button','',()=>d.close());x.type='button';x.ariaLabel='Close';x.innerHTML=icon('close');head.append(el('h2','Commit All'),x);
     const box='display:block;width:100%;box-sizing:border-box;margin:6px 0 14px;padding:11px 13px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px';
     const make=(tag,label,value)=>{const i=document.createElement(tag);i.value=value;i.ariaLabel=i.placeholder=label;i.required=true;i.style.cssText=box;return i};
