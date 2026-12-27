@@ -152,6 +152,9 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 #selmenu .i{margin:0}
 header button:disabled{opacity:.3}
 .sheet{max-height:80vh;overflow:auto}
+.sheet .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 8px 10px 18px;border-bottom:1px solid var(--line)}
+.sheet .top b{font-size:18px}
+.sheet .top button{width:44px;height:44px;margin:0;padding:10px;border:0;display:flex;align-items:center;justify-content:center}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);margin:12px 16px;border:1px solid var(--line);border-radius:10px}
 .sheet .tiles button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:auto;margin:0;padding:14px 2px;text-align:center;font-size:13px;border:0}
 .sheet .tiles button+button{border-left:1px solid var(--line)}
@@ -185,6 +188,10 @@ dialog[open],#selmenu{animation:pop .13s ease-out}
 #stage{flex:1;min-height:0;overflow:hidden;position:relative}
 #stage iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0;background:#fff;transform-origin:0 0}
 #more{font-size:24px;line-height:1;padding:8px 16px}
+/* console button: only on the preview screen, where the three dots show */
+#conbtn{display:none;margin-left:auto;width:44px;height:44px;padding:10px;border:0;background:none;color:inherit}
+header:has(#more:not([hidden])) #conbtn{display:block}
+#conbtn[aria-pressed=true]{color:var(--accent)}
 #pshade{position:fixed;inset:0;z-index:8}
 #pmenu{position:fixed;z-index:9;top:calc(env(safe-area-inset-top) + 6px);right:6px;min-width:220px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.5);animation:pop .13s ease-out;transform-origin:top right}
 #pmenu button{padding:14px 18px;text-align:left}
@@ -208,7 +215,7 @@ dialog.bsheet{width:100%;max-width:480px;max-height:90%;margin:auto auto 0;borde
 <body style="visibility:hidden">
 <script>addEventListener('DOMContentLoaded',()=>requestAnimationFrame(()=>document.body.style.visibility=''))</script>
 <header class="top"><button id="menu" aria-label="Menu">☰</button><b id="title">Projects</b>
-<button id="plus" aria-label="New project">+</button><button data-a="undo">Undo</button><button data-a="redo">Redo</button><button id="search" aria-label="Find in file">⌕</button><button id="play" aria-label="Preview">▶</button><button id="more" aria-label="Preview menu" hidden>⋮</button></header>
+<button id="plus" aria-label="New project">+</button><button data-a="undo">Undo</button><button data-a="redo">Redo</button><button id="search" aria-label="Find in file">⌕</button><button id="play" aria-label="Preview">▶</button><button id="conbtn" aria-label="Console" aria-pressed="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7.5 9l3 3-3 3M13 15.5h4"/></svg></button><button id="more" aria-label="Preview menu" hidden>⋮</button></header>
 <main>
 <section id="projects">
   <input type="search" id="find" placeholder="Find a project...">
@@ -786,7 +793,16 @@ function run(){
   doc.querySelectorAll('script[src]').forEach(s=>{const c=F[find(s.getAttribute('src'))];if(c==null)return;const n=doc.createElement('script');if(s.type)n.type=s.type;n.textContent=c.replace(/<\/script/gi,'<\\/script');s.removeAttribute('src');if(s.defer||s.type==='module'){doc.body.append(n);s.remove()}else s.replaceWith(n)});
   doc.querySelectorAll('img[src]').forEach(i=>{const p=find(i.getAttribute('src'));if(p.endsWith('.svg')&&F[p])i.src='data:image/svg+xml,'+encodeURIComponent(F[p])});
   const spy=doc.createElement('script');spy.textContent="try{const never=new Promise(()=>{});Object.defineProperty(navigator,'serviceWorker',{value:{register:()=>never,ready:never,addEventListener(){}}})}catch{}addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]'),h=a&&a.getAttribute('href');if(!h||e.defaultPrevented||/^[a-z]+:|^\\/\\//i.test(h))return;e.preventDefault();if(h[0]==='#')document.getElementById(h.slice(1))?.scrollIntoView();else parent.postMessage({nav:h},'*')});onerror=(m,s,l)=>parent.postMessage({err:m+' (line '+l+')'},'*');onunhandledrejection=e=>parent.postMessage({err:String(e.reason)},'*');console.error=(...a)=>parent.postMessage({err:a.join(' ')},'*')";
-  doc.head.prepend(spy);$('#frame').srcdoc='<!doctype html>'+doc.documentElement.outerHTML;
+  doc.head.prepend(spy);
+  if(data.set.console){ /* Eruda console, loaded before the page's own scripts so it catches their logs */
+    const lib=doc.createElement('script'),spare=doc.createElement('script'),start=doc.createElement('script');
+    lib.src='https://cdn.jsdelivr.net/npm/eruda@3.4.1/eruda.js';
+    /* second source if the first is unreachable; the closing tag is split so it doesn't end this script */
+    spare.textContent="if(!window.eruda)document.write('<script src=https://cdnjs.cloudflare.com/ajax/libs/eruda/3.4.1/eruda.min.js></scr'+'ipt>')";
+    start.textContent="if(window.eruda){eruda.init();eruda.show()}else parent.postMessage({err:'The console could not load from either download site.'},'*')";
+    doc.head.prepend(lib,spare,start);
+  }
+  $('#frame').srcdoc='<!doctype html>'+doc.documentElement.outerHTML;
 }
 let pages=[],at=0,res=0,zoom=false;
 function reload(){$('#log').textContent='';run()}
@@ -816,6 +832,8 @@ function previewMenu(){
   document.body.append(shade,m);
 }
 $('#more').onclick=previewMenu;
+$('#conbtn').onclick=()=>{data.set.console=!data.set.console;persist();paintConsole();reload()};
+function paintConsole(){$('#conbtn').setAttribute('aria-pressed',!!data.set.console)}
 addEventListener('resize',()=>{if(screen==='preview')fit()});
 addEventListener('message',e=>{if(e.source!==$('#frame').contentWindow)return;
   if(e.data?.nav)follow(e.data.nav);
@@ -1121,7 +1139,7 @@ async function revertAll(){
 }
 const later=(what,ic)=>[what,'Not built yet',()=>notify(what+' is not built yet.'),ic];
 function gitMenu(branch){
-  sheet(branch,[['Commit All','',()=>gitDo(commitAll),'commit'],['Fetch','',()=>gitDo(fetchGitHub),'fetch'],['Pull','',()=>gitDo(pullGitHub),'pull'],['Push','',()=>gitDo(pushSheet),'push'],['Git Credentials','',()=>credentials(),'key'],['Branches','',()=>gitDo(branches),'branch'],['Remotes','',()=>gitDo(remotes),'remote'],later('Pull Request','request'),['Revert All','',()=>gitDo(revertAll),'revert']]);
+  sheet(branch,[['Commit All','',()=>gitDo(commitAll),'commit'],['Fetch','',()=>gitDo(fetchGitHub),'fetch'],['Pull','',()=>gitDo(pullGitHub),'pull'],['Push','',()=>gitDo(pushSheet),'push'],['Git Credentials','',()=>credentials(),'key'],['Branches','',()=>gitDo(branches),'branch'],['Remotes','',()=>gitDo(remotes),'remote'],['Pull Request','',()=>gitDo(pullRequest),'request'],['Revert All','',()=>gitDo(revertAll),'revert']]);
   const waiting=+($('#git .gtabs>span')?.dataset.ahead||0),push=[...document.querySelectorAll('.sheet button')].find(b=>b.textContent==='Push');
   if(waiting&&push){const n=el('b',waiting);n.style.cssText='position:absolute;top:8px;right:8px;min-width:20px;padding:0 4px;border-radius:10px;background:#3f6ec6;color:#fff;font-size:12px;line-height:20px;text-align:center';push.style.position='relative';push.append(n)}
   const tiles=el('div','');tiles.className='tiles';tiles.append(...[...$('.sheet').children].slice(1,5));$('.sheet').children[0].after(tiles);
@@ -1155,7 +1173,12 @@ function credentials(){
     const field=(label,value,type)=>{const l=el('label',label),i=el('input','');Object.assign(i,{type,value:value||'',required:true,autocomplete:'off',autocapitalize:'off',spellcheck:false});l.className='cred';l.append(i);body.append(l);return i};
     body.append(el('p','Provider: GitHub'));
     const name=field('Username',old.name,'text'),email=field('Author Email',old.email,'email'),token=field('Token',old.token,'password');
-    const a=el('a','Create a token on GitHub');a.href='https://github.com/settings/personal-access-tokens/new';a.target='_blank';
+    /* eye button: show or hide the token */
+    {const wrap=el('span',''),eye=el('button','',()=>{const show=token.type==='password';token.type=show?'text':'password';paint(show)});
+    const paint=show=>{eye.ariaLabel=show?'Hide token':'Show token';eye.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'+(show?'<path d="M4 4l16 16"/>':'')+'</svg>'};
+    eye.type='button';eye.style.cssText='position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:none;padding:11px';
+    wrap.style.cssText='position:relative;display:block';token.replaceWith(wrap);wrap.append(token,eye);token.style.cssText='width:100%;box-sizing:border-box;padding-right:52px';paint(false)}
+    const a=el('a','Create a token on GitHub');a.href='https://github.com/settings/personal-access-tokens/new';a.target='_blank';a.style.color='var(--accent)';
     body.append(a,el('p','Give it one repository, with Contents set to read and write. It is stored on this device without encryption.'));
     if(data.cred){const b=el('button','Forget',()=>{delete data.cred;persist();d.close()});b.type='button';foot.append(b)}
     const ok=el('button','Ok');ok.value='ok';ok.className='main';foot.append(ok);f.append(head,body,foot);d.append(f);document.body.append(d);
@@ -1245,6 +1268,50 @@ async function pushGitHub(){
   if(head)await api('/git/refs/'+ref,'PATCH',{sha:tip,force});
   else await api('/git/refs','POST',{ref:'refs/'+ref,sha:tip});
   pushed(repo,branch);
+}
+/* open a pull request from the current branch */
+async function pullRequest(){
+  if(!data.cred&&!await credentials())return;
+  const P=data.projects[data.current],o=await openRepo(P),branch=await o.git.currentBranch(o);
+  if(!branch)return notify('Switch to a branch first.');
+  const remote=(await o.git.listRemotes(o)).find(x=>x.remote==='origin');
+  const repo=remote?.url.match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)(\.git)?\/?$/)?.[1];
+  if(!repo)return notify('Add a GitHub repository first: main ▾, Remotes, Add Remote.');
+  const api=async(path,body)=>{
+    const res=await fetch('https://api.github.com/repos/'+repo+path,{method:body?'POST':'GET',cache:'no-store',headers:{Authorization:'Bearer '+data.cred.token,Accept:'application/vnd.github+json'},body:body&&JSON.stringify(body)});
+    if(res.status===404&&path.startsWith('/git/ref/'))return null;
+    const out=await res.json().catch(()=>({}));
+    if(!res.ok)throw Error('GitHub '+res.status+': '+(out.errors?.[0]?.message||out.message||'request failed')+(res.status===403?'. Set Pull requests to read and write on your token.':''));
+    return out;
+  };
+  working('Checking branches…');
+  const main=(await api('')).default_branch;
+  if(branch===main)return notify('A pull request needs its own branch. Go to Branches, Create Branch, then commit and Push there.');
+  const head=await api('/git/ref/heads/'+branch),tip=(await o.git.log({...o,depth:1}))[0];
+  if(!head||head.object.sha!==(P.pushed?.[repo+':'+tip.oid]||tip.oid))return notify('Push this branch first, so GitHub has your latest commits.');
+  const names=(await api('/branches?per_page=100')).map(b=>b.name).filter(n=>n!==branch);
+  idle();
+  const form=await pullForm(branch,names,main,tip.commit.message.split('\n')[0]);
+  if(!form)return;
+  working('Opening pull request…');
+  const pr=await api('/pulls',{...form,head:branch});
+  idle();
+  if(await dialog('Pull Request',{message:'Pull request #'+pr.number+' opened.',ok:'View on GitHub',cancel:true}))window.open(pr.html_url,'_blank','noopener');
+}
+function pullForm(branch,names,main,title){
+  return new Promise(done=>{
+    const d=el('dialog',''),f=document.createElement('form'),head=el('div',''),body=el('div',''),foot=el('div','');
+    f.method='dialog';head.className='dhead';body.className='dbody';foot.className='dfoot';
+    const x=el('button','',()=>d.close());x.type='button';x.ariaLabel='Close';x.innerHTML=icon('close');head.append(el('h2','Pull Request'),x);
+    const into=document.createElement('select'),name=el('input',''),text=el('textarea','');
+    for(const n of names)into.add(new Option(n,n,n===main,n===main));
+    name.value=title;name.required=true;text.rows=4;
+    for(const [label,i] of [['Merge '+branch+' into',into],['Title',name],['Description (optional)',text]]){
+      const l=el('label',label);l.className='cred';i.style.cssText='display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:12px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px';l.append(i);body.append(l)}
+    const ok=el('button','Create');ok.value='ok';ok.className='main';foot.append(ok);f.append(head,body,foot);d.append(f);document.body.append(d);
+    d.onclose=()=>{const good=d.returnValue==='ok';d.remove();done(good&&{base:into.value,title:name.value.trim(),body:text.value})};
+    d.showModal();
+  });
 }
 /* fetch and pull through GitHub's API: the token goes only to api.github.com */
 async function remoteState(){
@@ -1363,7 +1430,7 @@ document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{drawer(false);s
 $('#find').oninput=drawProjects;
 document.querySelectorAll('#filter button').forEach(b=>b.onclick=()=>{filter=b.textContent;document.querySelectorAll('#filter button').forEach(x=>x.classList.toggle('on',x===b));drawProjects()});
 $('#q').oninput=drawSearch;
-function apply(){const c=document.documentElement.classList;c.toggle('light',!!data.set.light);c.toggle('night',!!data.set.night);c.toggle('no-tabs',data.set.showTabs===false);c.toggle('no-status',data.set.showStatus===false);if(active){delete states[active];states={};open(active)}}
+function apply(){queueMicrotask(paintConsole);const c=document.documentElement.classList;c.toggle('light',!!data.set.light);c.toggle('night',!!data.set.night);c.toggle('no-tabs',data.set.showTabs===false);c.toggle('no-status',data.set.showStatus===false);if(active){delete states[active];states={};open(active)}}
 for(const k of ['light','night','size','wrap','showTabs','showStatus']){data.set[k]??=k.startsWith('show');const i=$('#'+k),check=i.type==='checkbox';check?i.checked=data.set[k]:i.value=data.set[k];i.onchange=()=>{data.set[k]=check?i.checked:+i.value;persist();if(view){view.destroy();view=null}apply()}}
 /* hide the bottom bar while the keyboard is open */
 $('#code').addEventListener('focusin',()=>document.body.classList.add('typing'));
