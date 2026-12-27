@@ -225,6 +225,50 @@ dialog.bsheet{width:100%;max-width:480px;max-height:90%;margin:auto auto 0;borde
 .bcard>div{display:flex;justify-content:space-between;gap:12px;overflow-wrap:anywhere;padding:3px 0}
 .sheet .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 16px;padding:0;border:0;overflow:visible}
 .sheet .tiles button,.sheet .tiles button+button{align-items:flex-start;margin:0;padding:14px;border:0;border-radius:14px;background:var(--line);font-size:14px;text-align:left}
+/* desktop layout */
+@media (min-width:900px){
+body{--side:300px;padding-left:var(--side)}
+#drawer{display:block;right:auto;width:var(--side);background:none;z-index:2;animation:none}
+#drawer aside{width:100%;max-width:none;border-right:1px solid var(--line);animation:none!important}
+body.full{padding-left:0}body.full #drawer{display:none}
+body:not([data-screen=preview]) #menu{display:none}
+header.top{min-height:60px;padding:8px 20px}
+.top b{padding:8px 4px}
+.top button{border-radius:8px}
+#con{left:var(--side);height:40%}
+#projects,#settings{padding-left:max(32px,calc((100% - 960px)/2));padding-right:max(32px,calc((100% - 960px)/2))}
+#find{margin:28px 16px 12px}
+#plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));align-content:start;gap:12px;padding:0 16px 32px}
+#plist>:not(.row){grid-column:1/-1}
+#plist .count{margin:0}
+#plist .row{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+#plist .row:hover{border-color:var(--accent)}
+#plist .row>button:first-child{padding:18px 14px}
+.opt{max-width:640px;width:100%;margin:0 auto}
+#sheet.on{display:flex;align-items:center;justify-content:center}
+#sheet .sheet{position:static;width:460px;border:1px solid var(--line);border-radius:14px;box-shadow:0 20px 60px #0008}
+dialog.bsheet{margin:auto;border-radius:16px}
+.dtabs .i{width:24px;height:24px}
+.item{padding:11px 0}
+#flist .row>button:first-child{padding-top:8px;padding-bottom:8px}
+*{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+}
+@media (min-width:900px) and (pointer:fine){#keys{display:none}}
+@media (hover:hover){
+.row>button:first-child:hover,.item:hover,.dtabs button:hover,.foot button:hover,.sheet button:hover,#pmenu button:hover,.top button:hover,#tabs button:hover{background-color:color-mix(in srgb,var(--text) 8%,transparent)}
+}
+/* account panel */
+#account{padding:8px 20px 24px}
+#account p{color:var(--dim);line-height:1.5;margin:8px 0}
+#account p.err{color:var(--bad)}
+#account input{display:block;width:100%;margin-top:10px;padding:13px 14px;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+#account input:focus{border-color:var(--accent);outline:0}
+#account button{display:block;width:100%;margin-top:10px;padding:13px;border:1px solid var(--line);border-radius:8px}
+#account button.primary{background:#3f6fc9;border-color:#3f6fc9;color:#fff}
+#account button.google,#account button.github{display:flex;align-items:center;justify-content:center;gap:10px}
+#account button.google{background:#fff;color:#1f1f1f;border-color:#747775}
+#account button.github{background:#24292f;color:#fff;border-color:#57606a}
+#account button.link{border:0;color:var(--accent)}
 </style>
 </head>
 <body style="visibility:hidden">
@@ -257,12 +301,13 @@ dialog.bsheet{width:100%;max-width:480px;max-height:90%;margin:auto auto 0;borde
 </section>
 </main>
 <div class="shade" id="drawer"><aside>
-<div class="dtabs"><button data-tab="nav" aria-label="Navigation"></button><button data-tab="files" aria-label="Files"></button><button data-tab="find" aria-label="Search"></button><button data-tab="git" aria-label="Repository"></button></div>
+<div class="dtabs"><button data-tab="nav" aria-label="Navigation"></button><button data-tab="files" aria-label="Files"></button><button data-tab="find" aria-label="Search"></button><button data-tab="git" aria-label="Repository"></button><button data-tab="account" aria-label="Account"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.5 19c1-3 3-4 5.5-4s4.500 1 5.500 4"/></svg></button></div>
 <div class="panel" id="p-nav"><div class="head"><b>Navigation</b><button id="dplus" aria-label="New project"></button></div><div class="list" id="nav"></div>
   <div class="foot"><button data-go="settings">Settings</button><button id="changes">Change Log</button></div></div>
 <div class="panel" id="p-files"><div class="head"><b style="flex:1">Files</b><button class="fh" id="fundo" aria-label="Undo file change"></button><button class="fh" id="fredo" aria-label="Redo file change"></button><button data-a="fileMenu" aria-label="File options" style="font-size:26px;line-height:1;padding:8px 14px">⋮</button></div><div id="pname"></div><div class="list" id="flist"></div>
   <div class="foot"><button data-a="newFile">New File</button><button data-a="newFolder">New Folder</button><button data-a="addFiles">Import</button></div></div>
 <div class="panel" id="p-git"><div class="head"><b>Repository</b><button id="grefresh">Refresh</button></div><div class="list" id="git"></div></div>
+<div class="panel" id="p-account"><div class="head"><b>Account</b></div><div class="list" id="account"></div></div>
 <div class="panel" id="p-find"><div class="head"><b>Search</b></div><input type="search" id="q" placeholder="Search names and contents"><div class="list" id="results"></div></div>
 </aside></div>
 <div class="shade" id="sheet"><div class="sheet"></div></div>
@@ -1457,21 +1502,112 @@ async function gitDo(fn){
 }
 $('#grefresh').onclick=()=>{if(!busy)drawGit()};
 
+/* accounts: paste your Firebase web app config here (Project settings > Your apps) */
+const FIREBASE_CONFIG=null;
+let authReady,signingUp=false;
+const loadAuth=()=>authReady??=(async()=>{
+  working('Loading account…');
+  const base='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
+  await script(base+'app-compat.js');await script(base+'auth-compat.js');await script(base+'firestore-compat.js');
+  firebase.initializeApp(FIREBASE_CONFIG);
+  const auth=firebase.auth();
+  await new Promise(done=>{const stop=auth.onAuthStateChanged(()=>{stop();done()})});
+  auth.onAuthStateChanged(()=>drawAccount());
+  return auth;
+})().catch(e=>{authReady=null;throw e}).finally(idle);
+const withBird=async(text,fn)=>{working(text);try{return await fn()}finally{idle()}};
+const authErrors={'auth/account-exists-with-different-credential':'This email already has an account. Sign in the way you did before.','auth/invalid-email':'Enter a valid email address.','auth/invalid-credential':'Wrong email or password.','auth/email-already-in-use':'That email already has an account. Sign in instead.','auth/weak-password':'Use a password of at least 6 characters.','auth/missing-password':'Enter your password.','auth/network-request-failed':'No connection. Check your internet and try again.','auth/popup-closed-by-user':'Sign-in was closed before it finished.'};
+async function drawAccount(){
+  const box=$('#account'),make=(tag,text='',cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n};
+  if(!FIREBASE_CONFIG)return box.replaceChildren(make('p','Accounts aren’t set up yet.'));
+  let auth;
+  try{auth=await loadAuth()}catch{
+    const retry=make('button','Try again');retry.onclick=drawAccount;
+    return box.replaceChildren(make('p','Couldn’t load sign-in. Check your internet.'),retry);
+  }
+  const msg=make('p','','err');msg.setAttribute('role','alert');
+  const button=(text,fn,cls)=>{const b=make('button',text,cls);b.onclick=async()=>{b.disabled=true;msg.textContent='';try{await fn()}catch(e){msg.className='err';msg.textContent=authErrors[e.code]||e.message}b.disabled=false};return b};
+  const user=auth.currentUser;
+  if(user){
+    const done=t=>{msg.className='';msg.textContent=t};
+    return box.replaceChildren(make('p','Signed in as '+(user.email||user.displayName||'GitHub user')),
+      button('Back up projects',async()=>{if(await sure('Replace the online copy of your projects with the ones on this device?','Back up'))done(await withBird('Backing up…',()=>backUp(user.uid)))},'primary'),
+      button('Restore from backup',async()=>done(await withBird('Restoring…',()=>restoreBackup(user.uid)))),
+      make('p','Backs up project files. Git history and your GitHub token are not included.'),
+      button('Sign out',()=>auth.signOut()),msg);
+  }
+  const email=make('input'),pass=make('input');
+  email.type='email';email.placeholder='Email';email.autocomplete='email';
+  pass.type='password';pass.placeholder='Password';pass.autocomplete=signingUp?'new-password':'current-password';
+  const main=button(signingUp?'Create account':'Sign in',()=>withBird(signingUp?'Creating account…':'Signing in…',()=>auth[signingUp?'createUserWithEmailAndPassword':'signInWithEmailAndPassword'](email.value.trim(),pass.value)),'primary');
+  pass.onkeydown=e=>{if(e.key==='Enter')main.click()};
+  const logo=(b,name)=>{const i=new Image(18,18);i.alt='';i.onerror=()=>i.remove();i.src='https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/'+name+'.svg';b.prepend(i);b.classList.add(name);return b};
+  const parts=[email,pass,main,logo(button('Continue with Google',()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())),'google'),
+    logo(button('Continue with GitHub',()=>auth.signInWithPopup(new firebase.auth.GithubAuthProvider())),'github'),
+    button(signingUp?'I already have an account':'Create a new account',()=>{signingUp=!signingUp;drawAccount()},'link')];
+  if(!signingUp)parts.push(button('Forgot password?',async()=>{await auth.sendPasswordResetEmail(email.value.trim());msg.className='';msg.textContent='If that email has an account, a reset link is on its way.'},'link'));
+  box.replaceChildren(...parts,msg);
+}
+
+/* backup: users/{uid}/projects/{project}/parts/{n}, split to stay under Firestore's 1 MB per document */
+const PART=250000,MAX=2500000;
+const cloud=uid=>firebase.firestore().collection('users').doc(uid).collection('projects');
+const online=()=>{if(!navigator.onLine)throw new Error('You’re offline. Connect to the internet and try again.')};
+async function backUp(uid){
+  online();save();
+  let count=0;const big=[];
+  for(const [name,p] of Object.entries(data.projects)){
+    const json=JSON.stringify(p.files),parts=[];
+    if(json.length>MAX){big.push(name);continue}
+    for(let i=0,end;i<json.length;i=end){
+      end=i+PART;const c=json.charCodeAt(end-1);if(c>=0xD800&&c<=0xDBFF)end++;
+      parts.push(json.slice(i,end));
+    }
+    const ref=cloud(uid).doc('p-'+encodeURIComponent(name)),batch=firebase.firestore().batch();
+    batch.set(ref,{name,parts:parts.length,at:Date.now()});
+    parts.forEach((text,i)=>batch.set(ref.collection('parts').doc(String(i)),{text}));
+    await batch.commit();count++;
+  }
+  return 'Backed up '+count+' project(s).'+(big.length?' Too large to back up: '+big.join(', ')+'.':'');
+}
+async function restoreBackup(uid){
+  online();
+  const all=await cloud(uid).get({source:'server'});
+  if(all.empty)return 'No backup found for this account.';
+  let added=0;
+  for(const doc of all.docs){
+    const {name,parts}=doc.data();
+    const got=await Promise.all(Array.from({length:parts},(_,i)=>doc.ref.collection('parts').doc(String(i)).get({source:'server'})));
+    const json=got.map(d=>d.data().text).join(''),files=JSON.parse(json);
+    const has=n=>Object.prototype.hasOwnProperty.call(data.projects,n);
+    let n=name,k=1,same=false;
+    while(has(n)){
+      if(JSON.stringify(data.projects[n].files)===json){same=true;break}
+      n=name+' (backup'+(k>1?' '+k:'')+')';k++;
+    }
+    if(!same){data.projects[n]={used:Date.now(),files};added++}
+  }
+  persist();drawProjects();
+  return added?'Restored '+added+' project(s). Find them under Projects.':'Everything in the backup is already on this device.';
+}
+
 function tabTo(t){
   tab=t;badgeSoon();
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
   document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));
-  ({nav:drawNav,files:drawFiles,find:drawSearch,git:drawGit})[t]();
+  ({nav:drawNav,files:drawFiles,find:drawSearch,git:drawGit,account:drawAccount})[t]();
 }
 const drawer=on=>{if(on)$('#selmenu')?.remove();$('#drawer').classList.toggle('on',on);if(on)tabTo(tab)};
-for(const b of document.querySelectorAll('[data-tab]')){deco(b,{nav:'send',files:'folder',find:'search',git:'clone'}[b.dataset.tab]);b.onclick=()=>tabTo(b.dataset.tab)}
+for(const b of document.querySelectorAll('[data-tab]')){if(b.dataset.tab!=='account')deco(b,{nav:'send',files:'folder',find:'search',git:'clone'}[b.dataset.tab]);b.onclick=()=>tabTo(b.dataset.tab)}
 deco($('#dplus'),'plus');deco($('#changes'),'log','Change Log');
 $('#dplus').onclick=()=>{drawer(false);$('#plus').click()};
 $('#changes').onclick=()=>notify('Version 0.1\n• Projects and files\n• Code editor with tabs\n• HTML preview\n• ZIP import and export\n• Cloning public repositories');
 let screen='projects';
+const desk=matchMedia('(min-width:900px)');
 function show(id){
   $('#selmenu')?.remove();
-  screen=id;
+  screen=id;document.body.dataset.screen=id;
+  if(desk.matches)queueMicrotask(()=>tabTo(tab));
   document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));
   $('#title').textContent=id==='projects'?'Projects':id==='settings'?'Settings':data.current;
   $('#plus').hidden=id!=='projects';$('#search').hidden=$('#play').hidden=$('[data-a=undo]').hidden=$('[data-a=redo]').hidden=id!=='editor';
@@ -1495,6 +1631,9 @@ $('#code').addEventListener('focusin',()=>document.body.classList.add('typing'))
 $('#code').addEventListener('focusout',()=>document.body.classList.remove('typing'));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
 apply();reset();
+/* desktop sidebar stays open: keep it in step with the window and the editor */
+desk.addEventListener('change',()=>{drawer(false);if(desk.matches)tabTo(tab)});
+$('#tabs').addEventListener('click',()=>{if(desk.matches&&tab==='files')queueMicrotask(drawFiles)});
 /* reopen the last project and file */
 const lastProject=data.projects[data.current];
 if(lastProject){if(Object.keys(lastProject.files).length)tab='files';show('editor');if(lastProject.last in lastProject.files)open(lastProject.last)}else show('projects');
