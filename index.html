@@ -1503,7 +1503,15 @@ async function gitDo(fn){
 $('#grefresh').onclick=()=>{if(!busy)drawGit()};
 
 /* accounts: paste your Firebase web app config here (Project settings > Your apps) */
-const FIREBASE_CONFIG=null;
+const FIREBASE_CONFIG={
+  apiKey:"AIzaSyCD-JxF4sTfVMjX-kCVeVipeDsFCpbhcpo",
+  authDomain:"ravencodepad.firebaseapp.com",
+  projectId:"ravencodepad",
+  storageBucket:"ravencodepad.firebasestorage.app",
+  messagingSenderId:"416170471824",
+  appId:"1:416170471824:web:ec0ab634265ba1bcaf4315",
+  measurementId:"G-9DZGE3X7FT"
+};
 let authReady,signingUp=false;
 const loadAuth=()=>authReady??=(async()=>{
   working('Loading account…');
