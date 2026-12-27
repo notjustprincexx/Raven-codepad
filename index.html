@@ -34,6 +34,13 @@ input[type=search]{padding:11px 13px;border-bottom:1px solid var(--line);outline
 #code textarea{width:100%;height:100%;background:var(--bg);color:var(--text);border:0;padding:10px;font-family:monospace;white-space:pre}
 #status{font-size:12px;color:var(--dim);padding:3px 10px}
 #keys button{font-family:monospace;font-size:17px;min-width:40px}
+.fh{min-width:44px;height:44px;border:0;background:none}
+.fh:disabled{opacity:.35}
+#fredo svg{transform:scaleX(-1)}
+#history{position:sticky;left:0;z-index:1;flex:none;display:flex;align-self:stretch;align-items:center;background:var(--panel);border-right:1px solid var(--line)}
+#history button{min-width:44px;height:44px}
+#history button:disabled{opacity:.35}
+#history [data-a=redo] svg{transform:scaleX(-1)}
 iframe{flex:1;border:0;background:#fff}
 #log{max-height:30%;overflow:auto;font:12px monospace;color:var(--bad);padding:0 10px}
 nav{display:flex;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
@@ -217,7 +224,7 @@ dialog.bsheet{width:100%;max-width:480px;max-height:90%;margin:auto auto 0;borde
 <div class="dtabs"><button data-tab="nav" aria-label="Navigation"></button><button data-tab="files" aria-label="Files"></button><button data-tab="find" aria-label="Search"></button><button data-tab="git" aria-label="Repository"></button></div>
 <div class="panel" id="p-nav"><div class="head"><b>Navigation</b><button id="dplus" aria-label="New project"></button></div><div class="list" id="nav"></div>
   <div class="foot"><button data-go="settings">Settings</button><button id="changes">Change Log</button></div></div>
-<div class="panel" id="p-files"><div class="head"><b>Files</b><button data-a="fileMenu" aria-label="File options" style="font-size:26px;line-height:1;padding:8px 14px">⋮</button></div><div class="list" id="flist"></div>
+<div class="panel" id="p-files"><div class="head"><b style="flex:1">Files</b><button class="fh" id="fundo" aria-label="Undo file change"></button><button class="fh" id="fredo" aria-label="Redo file change"></button><button data-a="fileMenu" aria-label="File options" style="font-size:26px;line-height:1;padding:8px 14px">⋮</button></div><div class="list" id="flist"></div>
   <div class="foot"><button data-a="newFile">New File</button><button data-a="newFolder">New Folder</button><button data-a="addFiles">Import</button></div></div>
 <div class="panel" id="p-git"><div class="head"><b>Repository</b><button id="grefresh">Refresh</button></div><div class="list" id="git"></div></div>
 <div class="panel" id="p-find"><div class="head"><b>Search</b></div><input type="search" id="q" placeholder="Search names and contents"><div class="list" id="results"></div></div>
@@ -686,8 +693,8 @@ async function pasteInto(folder){
   let n=name;for(let i=1;used(n);i++)n=stem+' copy'+(i>1?' '+i:'')+ext;
   const hit=Object.keys(src).filter(k=>k===path||dir&&k.startsWith(path)),to=folder+n+(dir?'/':'');
   const moved=hit.map(k=>[to+k.slice(path.length),src[k]]);
-  if(cut){hit.forEach(k=>delete src[k]);clip=null;reset()}
-  for(const[k,v]of moved)F[k]=v;
+  tracked(()=>{if(cut)hit.forEach(k=>delete src[k]);for(const[k,v]of moved)F[k]=v},src);
+  if(cut){clip=null;reset()}
   persist();drawFiles();
 }
 async function newIn(folder,isFolder){
@@ -696,7 +703,23 @@ async function newIn(folder,isFolder){
   const P=data.projects[data.current];P.closed=(P.closed||[]).filter(d=>!path.startsWith(d));
   if(add(path,'')&&!isFolder){drawer(false);show('editor');open(path)}
 }
+/* undo and redo for delete, rename, move and paste; kept until the app is closed */
+const past={},future={};
+function tracked(mutate,...also){
+  const all=[...new Set([files(),...also])],before=all.map(F=>({...F}));mutate();
+  const diff=all.flatMap((F,i)=>[...new Set([...Object.keys(before[i]),...Object.keys(F)])].filter(k=>before[i][k]!==F[k]).map(k=>[F,k,before[i][k],F[k]]));
+  if(diff.length){(past[data.current]??=[]).push(diff);if(past[data.current].length>30)past[data.current].shift();future[data.current]=[]}
+}
+function travel(back){
+  const from=(back?past:future)[data.current],diff=from?.at(-1);if(!diff)return;
+  if(diff.some(([F,k,a,b])=>F[k]!==(back?b:a)))return notify('These files have changed since, so this step cannot be '+(back?'undone.':'redone.'));
+  from.pop();((back?future:past)[data.current]??=[]).push(diff);
+  for(const [F,k,a,b] of diff){const v=back?a:b;if(v===undefined)delete F[k];else F[k]=v}
+  reset();persist();drawFiles();
+}
+function historyState(){$('#fundo').disabled=!past[data.current]?.length;$('#fredo').disabled=!future[data.current]?.length}
 function drawFiles(){
+  historyState();
   const F=files();if(!F)return $('#flist').replaceChildren(el('p','Open a project first.'));
   const P=data.projects[data.current],closed=new Set(P.closed||[]);
   const hidden=p=>{const a=p.replace(/\/$/,'').split('/');return a.slice(0,-1).some((_,i)=>closed.has(a.slice(0,i+1).join('/')+'/'))};
@@ -704,14 +727,14 @@ function drawFiles(){
     const dir=p.endsWith('/'),parts=p.replace(/\/$/,'').split('/');
     const r=row(parts.at(-1),()=>{if(picked){picked.has(p)?picked.delete(p):picked.add(p);drawFiles();return}if(!dir){drawer(false);show('editor');open(p)}else{closed.has(p)?closed.delete(p):closed.add(p);P.closed=[...closed];persist();drawFiles()}},[],async a=>{
       const hit=Object.keys(F).filter(k=>k===p||dir&&k.startsWith(p));
-      if(a==='Delete'){if(!await sure('Delete '+p+'?','Delete'))return;hit.forEach(k=>delete F[k])}
-      else{let m=await ask('Rename or Move',p);if(!m||m===p)return;if(dir)m=m.replace(/\/?$/,'/');if(taken(F,m))return;hit.forEach(k=>{F[m+k.slice(p.length)]=F[k];delete F[k]})}
+      if(a==='Delete'){if(!await sure('Delete '+p+'?','Delete'))return;tracked(()=>hit.forEach(k=>delete F[k]))}
+      else{let m=await ask('Rename or Move',p);if(!m||m===p)return;if(dir)m=m.replace(/\/?$/,'/');if(taken(F,m))return;tracked(()=>hit.forEach(k=>{F[m+k.slice(p.length)]=F[k];delete F[k]}))}
       reset();persist();drawFiles();
     },dir?'folder':'file');
     const dots=r.lastChild.cloneNode(true);r.lastChild.replaceWith(dots);
     const doIt=async a=>{const F=files(),hit=Object.keys(F).filter(k=>k===p||dir&&k.startsWith(p));
-      if(a==='Delete'){if(!await sure('Delete '+p+'?','Delete'))return;hit.forEach(k=>delete F[k])}
-      else{let m=await ask('Rename or Move',p);if(!m||m===p)return;if(dir)m=m.replace(/\/?$/,'/');if(taken(F,m))return;hit.forEach(k=>{F[m+k.slice(p.length)]=F[k];delete F[k]})}
+      if(a==='Delete'){if(!await sure('Delete '+p+'?','Delete'))return;tracked(()=>hit.forEach(k=>delete F[k]))}
+      else{let m=await ask('Rename or Move',p);if(!m||m===p)return;if(dir)m=m.replace(/\/?$/,'/');if(taken(F,m))return;tracked(()=>hit.forEach(k=>{F[m+k.slice(p.length)]=F[k];delete F[k]}))}
       reset();persist();drawFiles()};
     const sel=['Select…','select',()=>{picked=new Set([p]);drawFiles()}],ren=['Rename','pencil',()=>doIt('Rename')],del=['Delete','trash',()=>doIt('Delete')];
     const copy=['Copy','copy',()=>{clip={from:data.current,path:p,cut:false}}],cut=['Cut','cut',()=>{clip={from:data.current,path:p,cut:true}}];
@@ -726,7 +749,7 @@ function drawFiles(){
     r.classList.toggle('on',p===active);if(picked?.has(p))r.style.backgroundColor='#3a4560';return r;
   }));
   if(picked){const bar=el('div','');bar.style.cssText='display:flex;justify-content:space-between;padding:8px 16px';
-    const del=el('button','Delete ('+picked.size+')',async()=>{if(!picked.size||!await sure('Delete '+picked.size+' items?','Delete'))return;for(const k of Object.keys(F))if([...picked].some(s=>k===s||s.endsWith('/')&&k.startsWith(s)))delete F[k];picked=null;reset();persist();drawFiles()});del.style.color='#f08c8c';
+    const del=el('button','Delete ('+picked.size+')',async()=>{if(!picked.size||!await sure('Delete '+picked.size+' items?','Delete'))return;tracked(()=>{for(const k of Object.keys(F))if([...picked].some(s=>k===s||s.endsWith('/')&&k.startsWith(s)))delete F[k]});picked=null;reset();persist();drawFiles()});del.style.color='#f08c8c';
     bar.append(el('button','Cancel',()=>{picked=null;drawFiles()}),del);$('#flist').prepend(bar)}
 }
 function add(path,content){
@@ -785,7 +808,10 @@ addEventListener('message',e=>{if(e.source!==$('#frame').contentWindow)return;
   if(e.data?.err)$('#log').append(el('div',e.data.err))});
 
 for(const [sel,n] of [['#plus','plus'],['#search','search'],['#play','play'],['#menu','menu']])deco($(sel),n);
-for(const [a,n] of Object.entries({undo:'undo',redo:'redo'})){const b=$(`[data-a=${a}]`);b.ariaLabel=b.textContent;b.onpointerdown=e=>e.preventDefault();deco(b,n)}
+for(const [a,n] of Object.entries({undo:'undo',redo:'undo'})){const b=$(`[data-a=${a}]`);b.ariaLabel=b.textContent;b.onpointerdown=e=>e.preventDefault();deco(b,n)}
+/* undo and redo stay pinned at the left of the symbol bar */
+{const g=el('div','');g.id='history';g.append($('[data-a=undo]'),$('[data-a=redo]'));$('#keys').prepend(g)}
+deco($('#fundo'),'undo');deco($('#fredo'),'undo');$('#fundo').onclick=()=>travel(true);$('#fredo').onclick=()=>travel(false);
 for(const [a,n] of Object.entries({newFile:'filePlus',newFolder:'folderPlus',addFiles:'up'})){const b=$(`[data-a=${a}]`);deco(b,n,b.textContent)}
 for(const [g,n] of Object.entries({settings:'gear'})){const b=$(`[data-go=${g}]`);deco(b,n,b.textContent)}
 const actions={
@@ -990,7 +1016,7 @@ async function drawGit(){
     bar.append(tag);
     const lines=gview==='history'?graph(log):[];
     const rows=gview==='changes'
-      ?list.map(([p,head,work])=>{const d=el('div',p);d.className='change';const mark=el('b',!head?'U':!work?'D':'M');mark.className=mark.textContent;d.append(mark);return d})
+      ?list.map(([p,head,work])=>{const d=el('div',p);d.className='change';const mark=el('b',!head?'U':!work?'D':'M');mark.className=mark.textContent;d.append(mark);if(!work){const r=el('button','Restore',()=>gitDo(()=>restoreDeleted(p)));r.style.cssText='margin-left:auto;margin-right:12px;color:#8fabe3';mark.before(r)}return d})
       :log.map(({oid,commit:c},i)=>{const d=el('div',c.message.trim());d.className='change';const m=el('div','');m.append(d.textContent,el('small',oid.slice(0,7)+' · '+c.author.name+' · '+ago(c.author.timestamp*1000)));d.replaceChildren(m);d.style.cssText='display:flex;justify-content:flex-start;align-items:stretch;gap:8px;margin:0;padding:0 16px 0 8px;border:0';m.style.cssText='padding:5px 0;min-width:0;line-height:1.3';d.insertAdjacentHTML('afterbegin',lines[i]);d.onclick=()=>gitDo(()=>restore(oid,c.message.trim()));return d});
     const foot=el('div','');foot.className='gfoot';if(gview==='changes'&&(list.length||ahead.commits)){const push=wide('push','Push',()=>gitDo(pushSheet));
       if(waiting){const n=el('b',waiting);n.style.cssText='min-width:24px;padding:0 7px;border-radius:12px;background:#3f6ec6;color:#fff;font-size:14px;line-height:24px;text-align:center';push.append(n)}
@@ -1027,6 +1053,12 @@ function commitSheet(message,list){
     d.onclose=()=>{const good=d.returnValue==='ok'&&msg.value.trim();d.remove();done(good?{message:msg.value.trim(),author:{name:name.value.trim(),email:email.value.trim()}}:null)};
     d.showModal();msg.select();
   });
+}
+async function restoreDeleted(path){
+  const P=data.projects[data.current],o=await openRepo(P),oid=await o.git.resolveRef({...o,ref:'HEAD'});
+  const {blob}=await o.git.readBlob({...o,oid,filepath:path}),parts=path.split('/').slice(0,-1);
+  parts.forEach((_,i)=>P.files[parts.slice(0,i+1).join('/')+'/']??='');
+  P.files[path]=new TextDecoder().decode(blob);persist();
 }
 async function commitAll(){
   const c=await openRepo(data.projects[data.current]),list=await changes(c);
