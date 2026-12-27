@@ -1010,8 +1010,16 @@ const actions={
         if(!gh||!/\b(401|403|404)\b/.test(e.message))throw e;
         idle();
         if(!data.cred&&!await credentials()){show('projects');return}
-        working('Cloning private repository…');
-        pushed=await cloneGitHub(gh,git,new FS(repo+'p'),dir,out,skipped);
+        for(;;){
+          working('Cloning private repository…');
+          try{pushed=await cloneGitHub(gh,git,new FS(repo+'p'),dir,out,skipped);break}
+          catch(err){
+            if(skipped.length||Object.keys(out).length||!/^GitHub (401|403|404)/.test(err.message))throw err;
+            idle();
+            await notify('Your saved token cannot open '+gh+'. Add this repository to the token on GitHub, or enter a new token. Also check the URL spelling.');
+            if(!await credentials()){show('projects');return}
+          }
+        }
       }
       idle();data.projects[n]={used:0,files:out,repo:pushed?repo+'p':repo,skipped,...(pushed&&{pushed})};openProject(n);
     }catch(e){notify('Clone failed: '+e.message);show('projects')}
