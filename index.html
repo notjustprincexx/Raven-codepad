@@ -48,6 +48,8 @@ input[type=search]{padding:11px 13px;border-bottom:1px solid var(--line);outline
 .fh{min-width:44px;height:44px;border:0;background:none}
 .fh:disabled{opacity:.35}
 #fredo svg{transform:scaleX(-1)}
+#pname{padding:4px 22px 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+#pname:empty{display:none}
 #history{position:sticky;left:0;z-index:1;flex:none;display:flex;align-self:stretch;align-items:center;background:var(--panel);border-right:1px solid var(--line)}
 #history button{min-width:44px;height:44px}
 #history button:disabled{opacity:.35}
@@ -192,6 +194,19 @@ dialog[open],#selmenu{animation:pop .13s ease-out}
 #conbtn{display:none;margin-left:auto;width:44px;height:44px;padding:10px;border:0;background:none;color:inherit}
 header:has(#more:not([hidden])) #conbtn{display:block}
 #conbtn[aria-pressed=true]{color:var(--accent)}
+/* same box for both, so their centres line up */
+header #conbtn,header #more{width:44px;height:44px;min-width:0;margin-top:0;margin-bottom:0;padding:0;align-items:center;justify-content:center;line-height:1}
+header:has(#more:not([hidden])) #conbtn,header #more:not([hidden]){display:flex}
+#con{display:none;position:fixed;left:0;right:0;bottom:0;height:50%;z-index:7;flex-direction:column;background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.4);padding-bottom:env(safe-area-inset-bottom,0px)}
+body:has(#more:not([hidden])) #con.on{display:flex}
+#con nav{display:flex;border-bottom:1px solid var(--line)}
+#con nav button{flex:1;min-height:44px;margin:0;padding:0 4px;border:0;border-bottom:2px solid transparent;background:none;font-size:13px}
+#con nav button[aria-pressed=true]{border-bottom-color:var(--accent)}
+#con nav button:last-child{flex:none;width:44px;padding:12px}
+#conlist{flex:1;min-height:0;overflow:auto;font:12px ui-monospace,monospace}
+#conlist div{padding:6px 12px;border-bottom:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+#conrun{margin:0;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px;background:var(--bg);color:inherit;font:14px ui-monospace,monospace}
+#conrun[hidden]{display:none}
 #pshade{position:fixed;inset:0;z-index:8}
 #pmenu{position:fixed;z-index:9;top:calc(env(safe-area-inset-top) + 6px);right:6px;min-width:220px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.5);animation:pop .13s ease-out;transform-origin:top right}
 #pmenu button{padding:14px 18px;text-align:left}
@@ -215,7 +230,7 @@ dialog.bsheet{width:100%;max-width:480px;max-height:90%;margin:auto auto 0;borde
 <body style="visibility:hidden">
 <script>addEventListener('DOMContentLoaded',()=>requestAnimationFrame(()=>document.body.style.visibility=''))</script>
 <header class="top"><button id="menu" aria-label="Menu">☰</button><b id="title">Projects</b>
-<button id="plus" aria-label="New project">+</button><button data-a="undo">Undo</button><button data-a="redo">Redo</button><button id="search" aria-label="Find in file">⌕</button><button id="play" aria-label="Preview">▶</button><button id="conbtn" aria-label="Console" aria-pressed="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7.5 9l3 3-3 3M13 15.5h4"/></svg></button><button id="more" aria-label="Preview menu" hidden>⋮</button></header>
+<button id="plus" aria-label="New project">+</button><button data-a="undo">Undo</button><button data-a="redo">Redo</button><button id="search" aria-label="Find in file">⌕</button><button id="play" aria-label="Preview">▶</button><button id="conbtn" aria-label="Console" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7.5 9l3 3-3 3M13 15.5h4"/></svg></button><button id="more" aria-label="Preview menu" hidden>⋮</button></header>
 <main>
 <section id="projects">
   <input type="search" id="find" placeholder="Find a project...">
@@ -245,7 +260,7 @@ dialog.bsheet{width:100%;max-width:480px;max-height:90%;margin:auto auto 0;borde
 <div class="dtabs"><button data-tab="nav" aria-label="Navigation"></button><button data-tab="files" aria-label="Files"></button><button data-tab="find" aria-label="Search"></button><button data-tab="git" aria-label="Repository"></button></div>
 <div class="panel" id="p-nav"><div class="head"><b>Navigation</b><button id="dplus" aria-label="New project"></button></div><div class="list" id="nav"></div>
   <div class="foot"><button data-go="settings">Settings</button><button id="changes">Change Log</button></div></div>
-<div class="panel" id="p-files"><div class="head"><b style="flex:1">Files</b><button class="fh" id="fundo" aria-label="Undo file change"></button><button class="fh" id="fredo" aria-label="Redo file change"></button><button data-a="fileMenu" aria-label="File options" style="font-size:26px;line-height:1;padding:8px 14px">⋮</button></div><div class="list" id="flist"></div>
+<div class="panel" id="p-files"><div class="head"><b style="flex:1">Files</b><button class="fh" id="fundo" aria-label="Undo file change"></button><button class="fh" id="fredo" aria-label="Redo file change"></button><button data-a="fileMenu" aria-label="File options" style="font-size:26px;line-height:1;padding:8px 14px">⋮</button></div><div id="pname"></div><div class="list" id="flist"></div>
   <div class="foot"><button data-a="newFile">New File</button><button data-a="newFolder">New Folder</button><button data-a="addFiles">Import</button></div></div>
 <div class="panel" id="p-git"><div class="head"><b>Repository</b><button id="grefresh">Refresh</button></div><div class="list" id="git"></div></div>
 <div class="panel" id="p-find"><div class="head"><b>Search</b></div><input type="search" id="q" placeholder="Search names and contents"><div class="list" id="results"></div></div>
@@ -718,6 +733,19 @@ async function pasteInto(folder){
   if(cut){clip=null;reset()}
   persist();drawFiles();
 }
+/* import files into one folder; Undo in the Files panel reverses it */
+function importInto(folder){choose('',true,async list=>{
+  const F=files(),got=[];
+  for(const f of list){
+    const path=folder+f.name;
+    if(!isText(f.name)){await notify(f.name+' is not a text file.');continue}
+    try{const text=await f.text();if(path in F&&!await sure('Replace '+f.name+'?','Replace'))continue;got.push([path,text])}catch{await notify('Could not read '+f.name)}
+  }
+  if(!got.length)return;
+  tracked(()=>{for(const [path,text] of got){F[path]=text;delete states[path];dirty.delete(path)}});
+  const P=data.projects[data.current];P.closed=(P.closed||[]).filter(d=>!folder.startsWith(d));
+  reset();persist();drawFiles();
+})}
 async function newIn(folder,isFolder){
   const n=await ask(isFolder?'New Folder':'New File','',{place:'Enter name or path',folder:folder.slice(0,-1)});if(!n)return;
   const path=folder+(isFolder?n.replace(/\/?$/,'/'):n);
@@ -740,7 +768,7 @@ function travel(back){
 }
 function historyState(){$('#fundo').disabled=!past[data.current]?.length;$('#fredo').disabled=!future[data.current]?.length}
 function drawFiles(){
-  historyState();
+  historyState();$('#pname').textContent=files()?data.current:'';
   const F=files();if(!F)return $('#flist').replaceChildren(el('p','Open a project first.'));
   const P=data.projects[data.current],closed=new Set(P.closed||[]);
   const hidden=p=>{const a=p.replace(/\/$/,'').split('/');return a.slice(0,-1).some((_,i)=>closed.has(a.slice(0,i+1).join('/')+'/'))};
@@ -759,7 +787,7 @@ function drawFiles(){
       reset();persist();drawFiles()};
     const sel=['Select…','select',()=>{picked=new Set([p]);drawFiles()}],ren=['Rename','pencil',()=>doIt('Rename')],del=['Delete','trash',()=>doIt('Delete')];
     const copy=['Copy','copy',()=>{clip={from:data.current,path:p,cut:false}}],cut=['Cut','cut',()=>{clip={from:data.current,path:p,cut:true}}];
-    dots.onclick=()=>drop(dots,dir?[['New File','filePlus',()=>newIn(p,false)],['New Folder','folderPlus',()=>newIn(p,true)],sel,ren,copy,cut,...(clip?[['Paste','paste',()=>pasteInto(p)]]:[]),del]:[sel,ren,copy,cut,['Share','share',()=>shareFile(p)],['Download','download',()=>downloadFile(p)],['View Diff','diff',()=>viewDiff(p)],['Revert','undo',()=>revertFile(p)],['Edit as Code','code',()=>editAs(p,false)],['Edit as Text','text',()=>editAs(p,true)],['Launch Default','play',()=>launch(p)],del]);
+    dots.onclick=()=>drop(dots,dir?[['New File','filePlus',()=>newIn(p,false)],['New Folder','folderPlus',()=>newIn(p,true)],['Import','up',()=>importInto(p)],sel,ren,copy,cut,...(clip?[['Paste','paste',()=>pasteInto(p)]]:[]),del]:[sel,ren,copy,cut,['Share','share',()=>shareFile(p)],['Download','download',()=>downloadFile(p)],['View Diff','diff',()=>viewDiff(p)],['Revert','undo',()=>revertFile(p)],['Edit as Code','code',()=>editAs(p,false)],['Edit as Text','text',()=>editAs(p,true)],['Launch Default','play',()=>launch(p)],del]);
     if(picked){dots.hidden=true;r.style.background=picked.has(p)?'#3a4560':''}
     r.firstChild.querySelector('svg')?.remove();
     r.firstChild.insertAdjacentHTML('afterbegin',dir?`<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="${closed.has(p)?'M10 7l5 5-5 5':'M7 10l5 5 5-5'}"/></svg>`:fileIcon(p));
@@ -781,6 +809,43 @@ function add(path,content){
 const choose=(accept,multiple,fn)=>{const i=$('#pick');i.accept=accept;i.multiple=multiple;i.value='';i.onchange=()=>fn([...i.files]);i.click()};
 const isText=n=>/(\.(html?|css|m?js|json|md|xml|svg|txt|py|ya?ml|ts)|(^|\/)\.[\w]+)$/i.test(n);
 
+/* console: this small part runs inside the previewed page and only reports to the app */
+function previewConsole(){
+  const send=(type,text)=>parent.postMessage({con:[type,String(text)]},'*');
+  const show=v=>{try{return typeof v==='string'?v:v instanceof Error?v.stack||v.message:v instanceof Element?v.outerHTML.slice(0,300):JSON.stringify(v)??String(v)}catch{return String(v)}};
+  for(const t of ['log','info','warn','error','debug']){const old=console[t].bind(console);console[t]=(...a)=>{old(...a);send(t,a.map(show).join(' '))}}
+  addEventListener('error',e=>send('error',e.message+(e.lineno?' (line '+e.lineno+')':'')));
+  addEventListener('unhandledrejection',e=>send('error','Unhandled: '+show(e.reason)));
+  const f=window.fetch;window.fetch=(i,o)=>{const what=(o?.method||i?.method||'GET')+'  '+(i?.url||i);return f(i,o).then(r=>{send('net',r.status+'  '+what);return r},e=>{send('net','failed  '+what);throw e})};
+  const open=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u,...rest){this.addEventListener('loadend',()=>send('net',(this.status||'failed')+'  '+m+'  '+u));return open.call(this,m,u,...rest)};
+  addEventListener('message',e=>{if(e.source!==parent||!e.data)return;const {ask,code}=e.data;
+    if(code){try{send('log',show((0,eval)(code)))}catch(err){send('error',show(err))}}
+    if(ask==='Elements'){const c=document.documentElement.cloneNode(true);c.querySelector('#raven-agent')?.remove();send('Elements',c.outerHTML.slice(0,30000))};
+    if(ask==='Resources')for(const k of ['localStorage','sessionStorage'])try{const s=window[k];send('Resources',k+': '+s.length+' items');for(let i=0;i<s.length;i++)send('Resources',s.key(i)+' = '+s.getItem(s.key(i)).slice(0,300))}catch{send('Resources',k+' is blocked in the preview.')}
+  });
+}
+/* the half-screen sheet, which belongs to the app and so always opens */
+const con={tab:'Console',rows:[]};
+function conAdd(type,text){con.rows.push([type,text]);if(con.rows.length>600)con.rows.shift();conDraw()}
+function conDraw(){
+  const list=$('#conlist');if(!list)return;const t=con.tab;
+  const rows=con.rows.filter(([k])=>t==='Console'?!['net','Elements','Resources'].includes(k):k===(t==='Network'?'net':t));
+  list.replaceChildren(...rows.map(([k,x])=>{const d=el('div',x);if(k==='error')d.style.color='#f08c8c';if(k==='warn')d.style.color='#e3b341';return d}));
+  list.scrollTop=t==='Console'?list.scrollHeight:0;
+  for(const b of document.querySelectorAll('#con nav button'))b.setAttribute('aria-pressed',b.textContent===t);
+  $('#conrun').hidden=t!=='Console';
+}
+function conTab(t){con.tab=t;if(t==='Elements'||t==='Resources'){con.rows=con.rows.filter(([k])=>k!==t);$('#frame').contentWindow.postMessage({ask:t},'*')}conDraw()}
+function paintConsole(){
+  const on=!!data.set.console;$('#conbtn').setAttribute('aria-pressed',on);
+  let box=$('#con');
+  if(!box){box=el('div','');box.id='con';const nav=document.createElement('nav'),list=el('div',''),input=el('input','');list.id='conlist';input.id='conrun';input.placeholder='> Run JavaScript';input.autocapitalize='off';
+    for(const n of ['Console','Elements','Network','Resources'])nav.append(el('button',n,()=>conTab(n)));
+    const x=el('button','',()=>{data.set.console=false;persist();paintConsole()});x.innerHTML=icon('close');x.ariaLabel='Close console';nav.append(x);
+    input.onkeydown=e=>{if(e.key!=='Enter'||!input.value)return;conAdd('log','> '+input.value);$('#frame').contentWindow.postMessage({code:input.value},'*');input.value=''};
+    box.append(nav,list,input);document.body.append(box)}
+  box.classList.toggle('on',on);conDraw();
+}
 /* preview: sandboxed frame with local CSS, JS and SVG inlined */
 function run(){
   const F=files(),log=$('#log');log.textContent='';if(!F)return;
@@ -794,14 +859,7 @@ function run(){
   doc.querySelectorAll('img[src]').forEach(i=>{const p=find(i.getAttribute('src'));if(p.endsWith('.svg')&&F[p])i.src='data:image/svg+xml,'+encodeURIComponent(F[p])});
   const spy=doc.createElement('script');spy.textContent="try{const never=new Promise(()=>{});Object.defineProperty(navigator,'serviceWorker',{value:{register:()=>never,ready:never,addEventListener(){}}})}catch{}addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]'),h=a&&a.getAttribute('href');if(!h||e.defaultPrevented||/^[a-z]+:|^\\/\\//i.test(h))return;e.preventDefault();if(h[0]==='#')document.getElementById(h.slice(1))?.scrollIntoView();else parent.postMessage({nav:h},'*')});onerror=(m,s,l)=>parent.postMessage({err:m+' (line '+l+')'},'*');onunhandledrejection=e=>parent.postMessage({err:String(e.reason)},'*');console.error=(...a)=>parent.postMessage({err:a.join(' ')},'*')";
   doc.head.prepend(spy);
-  if(data.set.console){ /* Eruda console, loaded before the page's own scripts so it catches their logs */
-    const lib=doc.createElement('script'),spare=doc.createElement('script'),start=doc.createElement('script');
-    lib.src='https://cdn.jsdelivr.net/npm/eruda@3.4.1/eruda.js';
-    /* second source if the first is unreachable; the closing tag is split so it doesn't end this script */
-    spare.textContent="if(!window.eruda)document.write('<script src=https://cdnjs.cloudflare.com/ajax/libs/eruda/3.4.1/eruda.min.js></scr'+'ipt>')";
-    start.textContent="if(window.eruda){eruda.init();eruda.show()}else parent.postMessage({err:'The console could not load from either download site.'},'*')";
-    doc.head.prepend(lib,spare,start);
-  }
+  const agent=doc.createElement('script');agent.id='raven-agent';agent.textContent='('+previewConsole+')()';doc.head.prepend(agent);con.rows=[];conDraw();
   $('#frame').srcdoc='<!doctype html>'+doc.documentElement.outerHTML;
 }
 let pages=[],at=0,res=0,zoom=false;
@@ -832,10 +890,10 @@ function previewMenu(){
   document.body.append(shade,m);
 }
 $('#more').onclick=previewMenu;
-$('#conbtn').onclick=()=>{data.set.console=!data.set.console;persist();paintConsole();reload()};
-function paintConsole(){$('#conbtn').setAttribute('aria-pressed',!!data.set.console)}
+$('#conbtn').onclick=()=>{data.set.console=!data.set.console;persist();paintConsole()};
 addEventListener('resize',()=>{if(screen==='preview')fit()});
 addEventListener('message',e=>{if(e.source!==$('#frame').contentWindow)return;
+  if(e.data?.con)conAdd(...e.data.con);
   if(e.data?.nav)follow(e.data.nav);
   if(e.data?.err)$('#log').append(el('div',e.data.err))});
 
