@@ -268,6 +268,7 @@ dialog.bsheet{margin:auto;border-radius:16px}
 #account button.google,#account button.github{display:flex;align-items:center;justify-content:center;gap:10px}
 #account button.google{background:#fff;color:#1f1f1f;border-color:#747775}
 #account button.github{background:#24292f;color:#fff;border-color:#57606a}
+#account button.github img{filter:invert(1)} /* black mark, shown white */
 #account button.link{border:0;color:var(--accent)}
 </style>
 </head>
@@ -1515,7 +1516,7 @@ const FIREBASE_CONFIG={
 let authReady,signingUp=false;
 const loadAuth=()=>authReady??=(async()=>{
   working('Loading account…');
-  const base='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
+  const base='firebase@10.12.2/firebase-'; /* script() adds the jsDelivr address */
   await script(base+'app-compat.js');await script(base+'auth-compat.js');await script(base+'firestore-compat.js');
   firebase.initializeApp(FIREBASE_CONFIG);
   const auth=firebase.auth();
@@ -1549,7 +1550,7 @@ async function drawAccount(){
   pass.type='password';pass.placeholder='Password';pass.autocomplete=signingUp?'new-password':'current-password';
   const main=button(signingUp?'Create account':'Sign in',()=>withBird(signingUp?'Creating account…':'Signing in…',()=>auth[signingUp?'createUserWithEmailAndPassword':'signInWithEmailAndPassword'](email.value.trim(),pass.value)),'primary');
   pass.onkeydown=e=>{if(e.key==='Enter')main.click()};
-  const logo=(b,name)=>{const i=new Image(18,18);i.alt='';i.onerror=()=>i.remove();i.src='https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/'+name+'.svg';b.prepend(i);b.classList.add(name);return b};
+  const logo=(b,name)=>{const i=new Image(18,18);i.alt='';i.onerror=()=>i.remove();i.src='https://cdn.jsdelivr.net/npm/devicon@2.16.0/icons/'+name+'/'+name+'-original.svg';b.prepend(i);b.classList.add(name);return b};
   const parts=[email,pass,main,logo(button('Continue with Google',()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())),'google'),
     logo(button('Continue with GitHub',()=>auth.signInWithPopup(new firebase.auth.GithubAuthProvider())),'github'),
     button(signingUp?'I already have an account':'Create a new account',()=>{signingUp=!signingUp;drawAccount()},'link')];
