@@ -11,6 +11,17 @@
 <script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}))</script>
 <style>
 :root{--bg:#18191d;--panel:#202228;--line:#32353d;--text:#dcdee3;--dim:#8b8f9a;--accent:#8fabe0;--bad:#f08a85}
+:root.night:not(.light){--bg:#000;--panel:#101012}
+:root.night:not(.light) .cm-editor,:root.night:not(.light) .cm-gutters{background:#000!important}
+:root.no-tabs #tabs,:root.no-status #status{display:none}
+#settings{overflow-y:auto;padding:0 20px 32px}
+.opt{display:block;padding:18px 0;border-bottom:1px solid var(--line)}
+.opt b{display:block;font-weight:600;font-size:16px}
+.opt small{display:block;color:var(--dim);font-size:14px;line-height:1.4;margin-top:6px}
+.opt select{display:block;width:100%;margin-top:14px;padding:14px 40px 14px 18px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+.opt.sw{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.opt input[type=checkbox]{appearance:none;flex:none;width:48px;height:28px;margin:0;padding:0;border:0;border-radius:14px;background:radial-gradient(circle 11px at 14px 50%,#d9dce4 98%,#0000) var(--line)}
+.opt input[type=checkbox]:checked{background:radial-gradient(circle 11px at 34px 50%,#d9dce4 98%,#0000) var(--accent)}
 :root.light{--bg:#fff;--panel:#f1f3f6;--line:#d9dee6;--text:#1c222c;--dim:#667085;--accent:#08776e;--bad:#c4302b}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font:15px system-ui,sans-serif;background:var(--bg);color:var(--text);height:100dvh;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
@@ -215,9 +226,12 @@ dialog.bsheet{width:100%;max-width:480px;max-height:90%;margin:auto auto 0;borde
   <div id="log"></div>
 </section>
 <section id="settings">
-  <label class="set">Light theme<input type="checkbox" id="light"></label>
-  <label class="set">Word wrap<input type="checkbox" id="wrap"></label>
-  <label class="set">Font size<input type="range" id="size" min="11" max="22"></label>
+  <label class="opt sw"><span><b>Light theme</b><small>Uses light colours across the app.</small></span><input type="checkbox" role="switch" id="light"></label>
+  <label class="opt sw"><span><b>Night mode</b><small>Uses pure black in dark theme.</small></span><input type="checkbox" role="switch" id="night"></label>
+  <label class="opt"><b>Text size</b><small>Changes the text size in the editor.</small><select id="size"><option value="11">11 px</option><option value="12">12 px</option><option value="13">13 px</option><option value="14">14 px (default)</option><option value="15">15 px</option><option value="16">16 px</option><option value="17">17 px</option><option value="18">18 px</option><option value="19">19 px</option><option value="20">20 px</option><option value="21">21 px</option><option value="22">22 px</option></select></label>
+  <label class="opt sw"><span><b>Word wrap</b><small>Wraps long lines to fit the screen.</small></span><input type="checkbox" role="switch" id="wrap"></label>
+  <label class="opt sw"><span><b>Show file tabs</b><small>Shows the open files above the editor.</small></span><input type="checkbox" role="switch" id="showTabs"></label>
+  <label class="opt sw"><span><b>Show status bar</b><small>Shows line, column and file type below the editor.</small></span><input type="checkbox" role="switch" id="showStatus"></label>
 </section>
 </main>
 <div class="shade" id="drawer"><aside>
@@ -809,6 +823,8 @@ addEventListener('message',e=>{if(e.source!==$('#frame').contentWindow)return;
 
 for(const [sel,n] of [['#plus','plus'],['#search','search'],['#play','play'],['#menu','menu']])deco($(sel),n);
 for(const [a,n] of Object.entries({undo:'undo',redo:'undo'})){const b=$(`[data-a=${a}]`);b.ariaLabel=b.textContent;b.onpointerdown=e=>e.preventDefault();deco(b,n)}
+/* the U-turn arrow from the mockup, for both undo and redo pairs (redo is mirrored by CSS) */
+for(const s of ['[data-a=undo]','[data-a=redo]','#fundo','#fredo'])queueMicrotask(()=>$(s).querySelector('svg').innerHTML='<path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>');
 /* undo and redo stay pinned at the left of the symbol bar */
 {const g=el('div','');g.id='history';g.append($('[data-a=undo]'),$('[data-a=redo]'));$('#keys').prepend(g)}
 deco($('#fundo'),'undo');deco($('#fredo'),'undo');$('#fundo').onclick=()=>travel(true);$('#fredo').onclick=()=>travel(false);
@@ -1347,8 +1363,8 @@ document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{drawer(false);s
 $('#find').oninput=drawProjects;
 document.querySelectorAll('#filter button').forEach(b=>b.onclick=()=>{filter=b.textContent;document.querySelectorAll('#filter button').forEach(x=>x.classList.toggle('on',x===b));drawProjects()});
 $('#q').oninput=drawSearch;
-function apply(){document.documentElement.classList.toggle('light',data.set.light);if(active){delete states[active];states={};open(active)}}
-for(const k of ['light','wrap','size']){const i=$('#'+k),check=i.type==='checkbox';check?i.checked=data.set[k]:i.value=data.set[k];i.onchange=()=>{data.set[k]=check?i.checked:+i.value;persist();if(view){view.destroy();view=null}apply()}}
+function apply(){const c=document.documentElement.classList;c.toggle('light',!!data.set.light);c.toggle('night',!!data.set.night);c.toggle('no-tabs',data.set.showTabs===false);c.toggle('no-status',data.set.showStatus===false);if(active){delete states[active];states={};open(active)}}
+for(const k of ['light','night','size','wrap','showTabs','showStatus']){data.set[k]??=k.startsWith('show');const i=$('#'+k),check=i.type==='checkbox';check?i.checked=data.set[k]:i.value=data.set[k];i.onchange=()=>{data.set[k]=check?i.checked:+i.value;persist();if(view){view.destroy();view=null}apply()}}
 /* hide the bottom bar while the keyboard is open */
 $('#code').addEventListener('focusin',()=>document.body.classList.add('typing'));
 $('#code').addEventListener('focusout',()=>document.body.classList.remove('typing'));
