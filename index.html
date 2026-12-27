@@ -1035,7 +1035,7 @@ for(const [g,n] of Object.entries({settings:'gear'})){const b=$(`[data-go=${g}]`
 /* private repositories: clone through GitHub's API so the token never touches the proxy */
 async function cloneGitHub(repo,git,fs,dir,out,skipped){
   const api=async path=>{
-    const res=await fetch('https://api.github.com/repos/'+repo+path,{cache:'no-store',headers:{Authorization:'Bearer '+data.cred.token,Accept:'application/vnd.github+json'}});
+    const res=await fetch('https://api.github.com/repos/'+repo+path,{cache:'no-store',headers:{Authorization:'Bearer '+tok(),Accept:'application/vnd.github+json'}});
     const body=await res.json().catch(()=>({}));
     if(!res.ok)throw Error('GitHub '+res.status+': '+(body.message||'request failed')+([401,403,404].includes(res.status)?'. Check the token and its repository access.':''));
     return body;
@@ -1076,6 +1076,7 @@ const actions={
       const repo='git-'+Date.now(),fs=new FS(repo),dir='/repo',out={},skipped=[];
       working('Cloning… connecting');
       let pushed;
+      cloning={};
       try{
         await git.clone({fs,http,dir,url,corsProxy:'https://cors.isomorphic-git.org',onProgress:x=>working('Cloning… '+x.phase+(x.total?' '+Math.round(x.loaded/x.total*100)+'%':'')),singleBranch:true,depth:1});
         const walk=async(d,pre)=>{for(const name of await fs.promises.readdir(d)){
@@ -1089,7 +1090,7 @@ const actions={
         const gh=url.trim().match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)(\.git)?\/?$/)?.[1];
         if(!gh||!/\b(401|403|404)\b/.test(e.message))throw e;
         idle();
-        if(!data.cred&&!await credentials()){show('projects');return}
+        if(!tok()&&!await credentials()){show('projects');return}
         for(;;){
           working('Cloning private repository…');
           try{pushed=await cloneGitHub(gh,git,new FS(repo+'p'),dir,out,skipped);break}
@@ -1101,8 +1102,9 @@ const actions={
           }
         }
       }
-      idle();data.projects[n]={used:0,files:out,repo:pushed?repo+'p':repo,skipped,...(pushed&&{pushed})};openProject(n);
+      idle();data.projects[n]={used:0,files:out,repo:pushed?repo+'p':repo,skipped,...(pushed&&{pushed}),...(cloning.token&&{token:cloning.token})};cloning=null;openProject(n);
     }catch(e){notify('Clone failed: '+e.message);show('projects')}
+    finally{cloning=null}
   },
   importZip(){choose('.zip',false,async([f])=>{try{
     await loadZip();const zip=await JSZip.loadAsync(f),out={};let skipped=0;
@@ -1388,7 +1390,7 @@ const createBranch=()=>gitDo(async()=>{
 const githubRepo=async o=>(await o.git.listRemotes(o)).find(x=>x.remote==='origin')?.url.match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)(\.git)?\/?$/)?.[1];
 function githubApi(repo){
   return async path=>{
-    const res=await fetch('https://api.github.com/repos/'+repo+path,{cache:'no-store',headers:{Authorization:'Bearer '+data.cred.token,Accept:'application/vnd.github+json'}});
+    const res=await fetch('https://api.github.com/repos/'+repo+path,{cache:'no-store',headers:{Authorization:'Bearer '+tok(),Accept:'application/vnd.github+json'}});
     const out=await res.json().catch(()=>({}));
     if(!res.ok)throw Error('GitHub '+res.status+': '+(out.message||'request failed'));
     return out;
@@ -1418,7 +1420,7 @@ async function downloadBranch(o,P,repo,name){
   (P.pushed??={})[repo+':'+oid]=head.sha;persist();
 }
 async function fetchBranches(){
-  if(!data.cred&&!await credentials())return;
+  if(!tok()&&!await credentials())return;
   const P=data.projects[data.current],o=await openRepo(P),repo=await githubRepo(o);
   if(!repo)return notify('Add a GitHub repository first: Remotes, Add Remote.');
   working('Fetching branches…');
@@ -1437,7 +1439,7 @@ async function branches(){
   const checkout=n=>gitDo(async()=>{
     if(n===now||!await clean())return;
     if(!(await o.git.listBranches(await openRepo(P))).includes(n)){
-      if(!data.cred&&!await credentials())return;
+      if(!tok()&&!await credentials())return;
       const c=await openRepo(P),repo=await githubRepo(c);
       if(!repo)return notify('Add a GitHub repository first: Remotes, Add Remote.');
       working('Downloading '+n+'…');await downloadBranch(c,P,repo,n);idle();
@@ -1476,31 +1478,44 @@ async function remotes(){
     }),'add'],
     ...all.map(x=>[x.remote,x.url,()=>gitDo(async()=>{if(await sure('Remove '+x.remote+'?','Remove')){const c=await openRepo(data.projects[data.current]);await c.git.deleteRemote({...c,remote:x.remote})}}),'remote'])]);
 }
+/* a project's own token wins over the shared one; a project being cloned does not exist yet */
+let cloning=null;
+const tokenHome=()=>cloning??data.projects[data.current];
+const tok=()=>tokenHome()?.token||data.cred?.token||'';
 function credentials(){
   return new Promise(done=>{
-    const d=el('dialog',''),f=document.createElement('form'),head=el('div',''),body=el('div',''),foot=el('div',''),old=data.cred||{};
+    const d=el('dialog',''),f=document.createElement('form'),head=el('div',''),body=el('div',''),foot=el('div',''),old=data.cred||{},home=tokenHome(),only=el('input','');
     f.method='dialog';head.className='dhead';body.className='dbody';foot.className='dfoot';
     const x=el('button','',()=>d.close());x.type='button';x.ariaLabel='Close';x.innerHTML=icon('close');head.append(el('h2','Git Credentials'),x);
     const field=(label,value,type)=>{const l=el('label',label),i=el('input','');Object.assign(i,{type,value:value||'',required:true,autocomplete:'off',autocapitalize:'off',spellcheck:false});l.className='cred';l.append(i);body.append(l);return i};
     body.append(el('p','Provider: GitHub'));
-    const name=field('Username',old.name,'text'),email=field('Author Email',old.email,'email'),token=field('Token',old.token,'password');
+    const name=field('Username',old.name,'text'),email=field('Author Email',old.email,'email'),token=field('Token',tok(),'password');
+    only.type='checkbox';only.checked=!!home?.token||!!(cloning&&old.token);
+    if(home){const l=el('label','');l.style.cssText='display:flex;align-items:center;gap:10px;min-height:44px';only.style.cssText='width:20px;height:20px;flex:none';l.append(only,el('span','Use this token only for this project'));body.append(l)}
     /* eye button: show or hide the token */
     {const wrap=el('span',''),eye=el('button','',()=>{const show=token.type==='password';token.type=show?'text':'password';paint(show)});
     const paint=show=>{eye.ariaLabel=show?'Hide token':'Show token';eye.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'+(show?'<path d="M4 4l16 16"/>':'')+'</svg>'};
     eye.type='button';eye.style.cssText='position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;background:none;padding:11px';
     wrap.style.cssText='position:relative;display:block';token.replaceWith(wrap);wrap.append(token,eye);token.style.cssText='width:100%;box-sizing:border-box;padding-right:52px';paint(false)}
+    const copy=el('button','Copy token',async()=>{if(!token.value)return;
+      try{await navigator.clipboard.writeText(token.value)}catch{const t=el('textarea',token.value);d.append(t);t.select();const ok=document.execCommand('copy');t.remove();if(!ok){copy.textContent='Could not copy';return}}
+      copy.textContent='Copied';setTimeout(()=>copy.textContent='Copy token',1500)});
+    copy.type='button';copy.style.cssText='display:block;min-height:44px;padding:0 16px;margin:8px 0;border:1px solid var(--line);border-radius:10px;background:none;color:var(--accent)';body.append(copy)
     const a=el('a','Create a token on GitHub');a.href='https://github.com/settings/personal-access-tokens/new';a.target='_blank';a.style.color='var(--accent)';
     body.append(a,el('p','Give it one repository, with Contents set to read and write. It is stored on this device without encryption.'));
-    if(data.cred){const b=el('button','Forget',()=>{delete data.cred;persist();d.close()});b.type='button';foot.append(b)}
+    if(tok()){const b=el('button','Forget',()=>{if(home?.token)delete home.token;else delete data.cred;persist();d.close()});b.type='button';foot.append(b)}
     const ok=el('button','Ok');ok.value='ok';ok.className='main';foot.append(ok);f.append(head,body,foot);d.append(f);document.body.append(d);
-    d.onclose=()=>{const good=d.returnValue==='ok';if(good){data.cred={name:name.value.trim(),email:email.value.trim(),token:token.value.trim()};persist()}d.remove();done(good)};
+    d.onclose=()=>{const good=d.returnValue==='ok';if(good){const value=token.value.trim(),mine=home&&only.checked;
+      data.cred={name:name.value.trim(),email:email.value.trim(),token:mine?old.token||'':value};
+      if(home){if(mine)home.token=value;else delete home.token}
+      persist()}d.remove();done(good)};
     d.showModal();
   });
 }
 /* push through GitHub's API: the token goes only to api.github.com */
 const seed='Pocket Code: start repository';
 async function pushGitHub(){
-  if(!data.cred&&!await credentials())return;
+  if(!tok()&&!await credentials())return;
   const P=data.projects[data.current],o=await openRepo(P),branch=await o.git.currentBranch(o);
   if(!branch)return notify('Switch to a branch first.');
   const remote=(await o.git.listRemotes(o)).find(x=>x.remote==='origin');
@@ -1509,7 +1524,7 @@ async function pushGitHub(){
   const local=await o.git.log(o).catch(()=>[]);
   if(!local.length)return notify('Commit something first.');
   const api=async(path,method='GET',body,ok=[])=>{
-    const res=await fetch('https://api.github.com/repos/'+repo+path,{method,cache:'no-store',headers:{Authorization:'Bearer '+data.cred.token,Accept:'application/vnd.github+json'},body:body&&JSON.stringify(body)});
+    const res=await fetch('https://api.github.com/repos/'+repo+path,{method,cache:'no-store',headers:{Authorization:'Bearer '+tok(),Accept:'application/vnd.github+json'},body:body&&JSON.stringify(body)});
     if(ok.includes(res.status))return null;
     const out=await res.json().catch(()=>({}));
     if(!res.ok)throw Error('GitHub '+res.status+': '+(out.message||'request failed')+(res.status===401||res.status===403||res.status===404?'. Check the token and its repository access.':''));
@@ -1555,7 +1570,7 @@ async function pushGitHub(){
   }
   const upload=(content,size,text)=>new Promise((ok,no)=>{
     const x=new XMLHttpRequest();x.open('POST','https://api.github.com/repos/'+repo+'/git/blobs');
-    x.setRequestHeader('Authorization','Bearer '+data.cred.token);x.setRequestHeader('Accept','application/vnd.github+json');
+    x.setRequestHeader('Authorization','Bearer '+tok());x.setRequestHeader('Accept','application/vnd.github+json');
     x.upload.onprogress=e=>{if(e.lengthComputable)working(text,done+size*e.loaded/e.total,total)};
     x.onload=()=>{let out={};try{out=JSON.parse(x.responseText)}catch{}x.status===201?ok(out.sha):no(Error('GitHub '+x.status+': '+(out.message||'upload failed')))};
     x.onerror=()=>no(Error('The connection dropped during upload. Try again.'));
@@ -1582,14 +1597,14 @@ async function pushGitHub(){
 }
 /* open a pull request from the current branch */
 async function pullRequest(){
-  if(!data.cred&&!await credentials())return;
+  if(!tok()&&!await credentials())return;
   const P=data.projects[data.current],o=await openRepo(P),branch=await o.git.currentBranch(o);
   if(!branch)return notify('Switch to a branch first.');
   const remote=(await o.git.listRemotes(o)).find(x=>x.remote==='origin');
   const repo=remote?.url.match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)(\.git)?\/?$/)?.[1];
   if(!repo)return notify('Add a GitHub repository first: main ▾, Remotes, Add Remote.');
   const api=async(path,body)=>{
-    const res=await fetch('https://api.github.com/repos/'+repo+path,{method:body?'POST':'GET',cache:'no-store',headers:{Authorization:'Bearer '+data.cred.token,Accept:'application/vnd.github+json'},body:body&&JSON.stringify(body)});
+    const res=await fetch('https://api.github.com/repos/'+repo+path,{method:body?'POST':'GET',cache:'no-store',headers:{Authorization:'Bearer '+tok(),Accept:'application/vnd.github+json'},body:body&&JSON.stringify(body)});
     if(res.status===404&&path.startsWith('/git/ref/'))return null;
     const out=await res.json().catch(()=>({}));
     if(!res.ok)throw Error('GitHub '+res.status+': '+(out.errors?.[0]?.message||out.message||'request failed')+(res.status===403?'. Set Pull requests to read and write on your token.':''));
@@ -1626,14 +1641,14 @@ function pullForm(branch,names,main,title){
 }
 /* fetch and pull through GitHub's API: the token goes only to api.github.com */
 async function remoteState(){
-  if(!data.cred&&!await credentials())return;
+  if(!tok()&&!await credentials())return;
   const P=data.projects[data.current],o=await openRepo(P),branch=await o.git.currentBranch(o);
   if(!branch){await notify('Switch to a branch first.');return}
   const remote=(await o.git.listRemotes(o)).find(x=>x.remote==='origin');
   const repo=remote?.url.match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)(\.git)?\/?$/)?.[1];
   if(!repo){await notify('Add a GitHub repository first: main ▾, Remotes, Add Remote.');return}
   const api=async path=>{
-    const res=await fetch('https://api.github.com/repos/'+repo+path,{cache:'no-store',headers:{Authorization:'Bearer '+data.cred.token,Accept:'application/vnd.github+json'}});
+    const res=await fetch('https://api.github.com/repos/'+repo+path,{cache:'no-store',headers:{Authorization:'Bearer '+tok(),Accept:'application/vnd.github+json'}});
     const out=await res.json().catch(()=>({}));
     if(!res.ok)throw Error('GitHub '+res.status+': '+(out.message||'request failed'));
     return out;
