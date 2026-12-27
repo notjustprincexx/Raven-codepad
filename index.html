@@ -952,6 +952,36 @@ for(const s of ['[data-a=undo]','[data-a=redo]','#fundo','#fredo'])queueMicrotas
 deco($('#fundo'),'undo');deco($('#fredo'),'undo');$('#fundo').onclick=()=>travel(true);$('#fredo').onclick=()=>travel(false);
 for(const [a,n] of Object.entries({newFile:'filePlus',newFolder:'folderPlus',addFiles:'up'})){const b=$(`[data-a=${a}]`);deco(b,n,b.textContent)}
 for(const [g,n] of Object.entries({settings:'gear'})){const b=$(`[data-go=${g}]`);deco(b,n,b.textContent)}
+/* private repositories: clone through GitHub's API so the token never touches the proxy */
+async function cloneGitHub(repo,git,fs,dir,out,skipped){
+  const api=async path=>{
+    const res=await fetch('https://api.github.com/repos/'+repo+path,{cache:'no-store',headers:{Authorization:'Bearer '+data.cred.token,Accept:'application/vnd.github+json'}});
+    const body=await res.json().catch(()=>({}));
+    if(!res.ok)throw Error('GitHub '+res.status+': '+(body.message||'request failed')+([401,403,404].includes(res.status)?'. Check the token and its repository access.':''));
+    return body;
+  };
+  const branch=(await api('')).default_branch,head=await api('/commits/'+encodeURIComponent(branch));
+  const tree=await api('/git/trees/'+head.commit.tree.sha+'?recursive=1');
+  if(tree.truncated)throw Error('This repository is too large to clone here.');
+  const list=tree.tree.filter(x=>x.type==='blob'),io=fs.promises;
+  await io.mkdir(dir).catch(()=>{});await git.init({fs,dir,defaultBranch:branch});
+  for(let i=0;i<list.length;i+=6){
+    working('Cloning… '+Math.round(i/list.length*100)+'%');
+    const got=await Promise.all(list.slice(i,i+6).map(async f=>[f.path,await api('/git/blobs/'+f.sha)]));
+    for(const [path,blob] of got){
+      const bytes=Uint8Array.from(atob(blob.content.replace(/\s/g,'')),c=>c.charCodeAt(0)),parts=path.split('/');
+      let d=dir,pre='';
+      for(const part of parts.slice(0,-1)){d+='/'+part;pre+=part+'/';await io.mkdir(d).catch(()=>{});out[pre]=''}
+      await io.writeFile(dir+'/'+path,bytes);
+      await git.add({fs,dir,filepath:path,force:true});
+      if(isText(path))out[path]=new TextDecoder().decode(bytes);else skipped.push(path);
+    }
+  }
+  const oid=await git.commit({fs,dir,message:head.commit.message,author:{name:data.cred.name||'Pocket Code user',email:data.cred.email||'user@localhost'}});
+  await git.addRemote({fs,dir,remote:'origin',url:'https://github.com/'+repo+'.git'});
+  await git.writeRef({fs,dir,ref:'refs/remotes/origin/'+branch,value:oid,force:true});
+  return {[repo+':'+oid]:head.sha};
+}
 const actions={
   fileMenu(){drop($('[data-a=fileMenu]'),[['New File','filePlus',()=>actions.newFile()],['New Folder','folderPlus',()=>actions.newFolder()],...(clip?[['Paste','paste',()=>pasteInto('')]]:[]),['Import Project','up',()=>actions.importZip()],['Export Project','down',()=>actions.exportZip()]])},
   empty(){create({})},
@@ -965,14 +995,25 @@ const actions={
       const {git,http,FS}=await loadGit();
       const repo='git-'+Date.now(),fs=new FS(repo),dir='/repo',out={},skipped=[];
       working('Cloning… connecting');
-      await git.clone({fs,http,dir,url,corsProxy:'https://cors.isomorphic-git.org',onProgress:x=>working('Cloning… '+x.phase+(x.total?' '+Math.round(x.loaded/x.total*100)+'%':'')),singleBranch:true,depth:1});
-      const walk=async(d,pre)=>{for(const name of await fs.promises.readdir(d)){
-        if(name==='.git')continue;const full=d+'/'+name;
-        if((await fs.promises.stat(full)).isDirectory()){out[pre+name+'/']='';await walk(full,pre+name+'/')}
-        else if(isText(name))out[pre+name]=await fs.promises.readFile(full,'utf8');
-        else skipped.push(pre+name);
-      }};
-      await walk(dir,'');idle();data.projects[n]={used:0,files:out,repo,skipped};openProject(n);
+      let pushed;
+      try{
+        await git.clone({fs,http,dir,url,corsProxy:'https://cors.isomorphic-git.org',onProgress:x=>working('Cloning… '+x.phase+(x.total?' '+Math.round(x.loaded/x.total*100)+'%':'')),singleBranch:true,depth:1});
+        const walk=async(d,pre)=>{for(const name of await fs.promises.readdir(d)){
+          if(name==='.git')continue;const full=d+'/'+name;
+          if((await fs.promises.stat(full)).isDirectory()){out[pre+name+'/']='';await walk(full,pre+name+'/')}
+          else if(isText(name))out[pre+name]=await fs.promises.readFile(full,'utf8');
+          else skipped.push(pre+name);
+        }};
+        await walk(dir,'');
+      }catch(e){
+        const gh=url.trim().match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)(\.git)?\/?$/)?.[1];
+        if(!gh||!/\b(401|403|404)\b/.test(e.message))throw e;
+        idle();
+        if(!data.cred&&!await credentials()){show('projects');return}
+        working('Cloning private repository…');
+        pushed=await cloneGitHub(gh,git,new FS(repo+'p'),dir,out,skipped);
+      }
+      idle();data.projects[n]={used:0,files:out,repo:pushed?repo+'p':repo,skipped,...(pushed&&{pushed})};openProject(n);
     }catch(e){notify('Clone failed: '+e.message);show('projects')}
   },
   importZip(){choose('.zip',false,async([f])=>{try{
@@ -1625,7 +1666,7 @@ function show(id){
   if(id==='preview'){save();pages=[];at=0;reload();fit()}if(id==='editor')status();
 }
 $('#menu').onclick=()=>screen==='preview'?show('editor'):drawer(true);
-$('#plus').onclick=()=>sheet('New Project',[['Empty project','Start from an empty folder',actions.empty],['Clone Repository','Copy a public Git repository from its URL',actions.clone],['From a template','Start from a ready-made app',actions.template],['Import ZIP','Unpack a .zip file into a new project',actions.importZip]]);
+$('#plus').onclick=()=>sheet('New Project',[['Empty project','Start from an empty folder',actions.empty],['Clone Repository','Copy a Git repository from its URL',actions.clone],['From a template','Start from a ready-made app',actions.template],['Import ZIP','Unpack a .zip file into a new project',actions.importZip]]);
 $('#search').onclick=()=>actions.find();
 $('#play').onclick=()=>show('preview');
 for(const id of ['drawer','sheet'])$('#'+id).onclick=e=>{if(e.target.id===id)e.target.classList.remove('on')};
