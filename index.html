@@ -171,6 +171,12 @@ dialog[open],#selmenu{animation:pop .13s ease-out}
 #pmenu{position:fixed;z-index:9;top:calc(env(safe-area-inset-top) + 6px);right:6px;min-width:220px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.5);animation:pop .13s ease-out;transform-origin:top right}
 #pmenu button{padding:14px 18px;text-align:left}
 #pmenu button:disabled{opacity:.35}
+#pushed{position:fixed;z-index:20;top:calc(12px + env(safe-area-inset-top,0px));left:12px;right:12px;max-width:456px;margin:auto;display:flex;align-items:center;gap:12px;padding:12px 8px 12px 14px;background:#1d3328;color:#fff;border:1px solid #2ea862;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.4);animation:pop .13s ease-out}
+#pushed span{flex:none;width:40px;height:40px;border-radius:50%;background:#2ea862;font:700 22px/40px system-ui;text-align:center}
+#pushed div{flex:1;min-width:0;overflow-wrap:anywhere}
+#pushed small{display:block;color:#b7d6c4}
+#pushed button{flex:none;width:44px;height:44px;border:0;background:none;color:#fff}
+#pushed svg{width:20px;height:20px}
 dialog.bsheet{width:100%;max-width:480px;max-height:90%;margin:auto auto 0;border-radius:20px 20px 0 0;overflow:auto}
 .bsheet .dhead,.bsheet .dfoot{border:0}
 .bsheet .dfoot button.main{width:100%;margin:0;padding:13px;border-radius:12px}
@@ -450,6 +456,14 @@ function working(text,done,total){
   spinner.lastChild.textContent=text;
 }
 const idle=()=>{spinner?.remove();spinner=null};
+/* success banner: it doesn't block, so the Git tab refreshes behind it */
+function pushed(repo,branch){
+  idle();$('#pushed')?.remove();
+  const b=el('div','');b.id='pushed';b.setAttribute('role','status');
+  const tick=el('span','✓'),words=el('div',''),x=el('button','',()=>b.remove());
+  x.innerHTML=icon('close');x.ariaLabel='Close';words.append(el('b','Pushed to '+branch),el('small',repo));
+  b.append(tick,words,x);document.body.append(b);setTimeout(()=>b.remove(),6000);
+}
 const notify=message=>{idle();return dialog('Notice',{message})};
 const sure=(message,ok)=>dialog(ok,{message,ok,cancel:true});
 
@@ -991,19 +1005,25 @@ function describe(list){
   const t=[part('add',x=>!x[1]),part('update',x=>x[1]&&x[2]),part('delete',x=>!x[2])].filter(Boolean).join('; ');
   return t[0].toUpperCase()+t.slice(1);
 }
-function commitSheet(message){
+function commitSheet(message,list){
   return new Promise(done=>{
     const d=el('dialog',''),f=document.createElement('form'),head=el('div',''),body=el('div',''),foot=el('div','');
     f.method='dialog';head.className='dhead';body.className='dbody';foot.className='dfoot';
     d.className='bsheet';
-    const x=el('button','',()=>d.close());x.type='button';x.ariaLabel='Close';x.innerHTML=icon('close');head.append(el('h2','Commit All'),x);
+    const x=el('button','',()=>d.close());x.type='button';x.ariaLabel='Close';x.innerHTML=icon('close');head.append(el('h2','Commit all'),x);
     const box='display:block;width:100%;box-sizing:border-box;margin:6px 0 14px;padding:11px 13px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px';
     const make=(tag,label,value)=>{const i=document.createElement(tag);i.value=value;i.ariaLabel=i.placeholder=label;i.required=true;i.style.cssText=box;return i};
     const msg=make('textarea','Commit message',message),name=make('input','Author name',data.cred?.name||data.author||''),email=make('input','Author email',data.cred?.email||data.email||'');
     email.type='email';msg.rows=2;
-    const cred=el('button','GitHub',async()=>{if(await credentials()){name.value=data.cred.name||name.value;email.value=data.cred.email||email.value}});cred.type='button';cred.style.cssText=box+';text-align:left';
-    body.append(el('label','Commit Message'),msg,el('label','Git Credentials'),cred,el('label','Author'),name,email);
-    const ok=el('button','Ok');ok.value='ok';ok.className='main';foot.append(ok);f.append(head,body,foot);d.append(f);document.body.append(d);
+    const cred=el('button','GitHub',async()=>{if(await credentials()){name.value=data.cred.name||name.value;email.value=data.cred.email||email.value;name.oninput()}});cred.type='button';cred.style.cssText=box+';text-align:left';
+    const changed=el('div','');changed.style.cssText=box+';max-height:132px;overflow:auto';
+    for(const [p,h,w] of list){const r=el('div',''),m=el('b',!h?'U':!w?'D':'M'),n=el('span',p);r.style.cssText='display:flex;justify-content:space-between;gap:12px;padding:2px 0';n.style.overflowWrap='anywhere';m.style.color=!w?'#e5675f':!h?'#46c67c':'#e3b341';r.append(n,m);changed.append(r)}
+    const more=el('div',''),who=el('div',''),change=el('button','Change',()=>{more.hidden=!more.hidden});
+    change.type='button';change.style.cssText='border:0;background:none;color:#6f95dd;font:inherit;padding:10px';
+    const label=()=>{who.replaceChildren('Author: '+(name.value||'not set')+' · ',change)};label();name.oninput=label;
+    more.append(cred,name,email);more.hidden=!!(name.value.trim()&&email.value.trim()&&email.checkValidity());
+    body.append(changed,msg,who,more);
+    const ok=el('button','✓ Commit '+list.length+(list.length===1?' file':' files'));ok.value='ok';ok.className='main';foot.append(ok);f.append(head,body,foot);d.append(f);document.body.append(d);
     d.onclose=()=>{const good=d.returnValue==='ok'&&msg.value.trim();d.remove();done(good?{message:msg.value.trim(),author:{name:name.value.trim(),email:email.value.trim()}}:null)};
     d.showModal();msg.select();
   });
@@ -1011,7 +1031,7 @@ function commitSheet(message){
 async function commitAll(){
   const c=await openRepo(data.projects[data.current]),list=await changes(c);
   if(!list.length)return notify('Nothing to commit.');
-  const info=await commitSheet(describe(list));if(!info)return;
+  const info=await commitSheet(describe(list),list);if(!info)return;
   for(const [filepath,,work] of list)await c.git[work?'add':'remove']({...c,filepath});
   await c.git.commit({...c,...info});
   data.author=info.author.name;data.email=info.author.email;if(data.cred)Object.assign(data.cred,info.author);persist();
@@ -1176,7 +1196,7 @@ async function pushGitHub(){
   }
   if(head)await api('/git/refs/'+ref,'PATCH',{sha:tip,force});
   else await api('/git/refs','POST',{ref:'refs/'+ref,sha:tip});
-  await notify('Pushed to '+repo+' ('+branch+').');
+  pushed(repo,branch);
 }
 /* fetch and pull through GitHub's API: the token goes only to api.github.com */
 async function remoteState(){
